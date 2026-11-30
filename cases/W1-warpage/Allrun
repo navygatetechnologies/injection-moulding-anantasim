@@ -1,0 +1,10 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1    # run from this directory
+
+echo "Running run_aster (log.aster)"
+run_aster case.export > log.aster 2>&1
+STATUS=$?
+if [ $STATUS -ne 0 ]; then
+    echo "run_aster failed with exit code $STATUS -- see log.aster" >&2
+    exit $STATUS
+fi

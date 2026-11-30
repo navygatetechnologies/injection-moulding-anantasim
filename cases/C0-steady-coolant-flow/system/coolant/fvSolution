@@ -1,0 +1,74 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    system;
+    object      fvSolution;
+}
+
+solvers
+{
+    h
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.1;
+        preconditioner DILU;
+    }
+    rho
+    {
+        solver PCG;
+        tolerance 1e-07;
+        relTol 0.0;
+        preconditioner DIC;
+    }
+    p_rgh
+    {
+        solver GAMG;
+        tolerance 1e-07;
+        relTol 0.01;
+        smoother GaussSeidel;
+    }
+    U
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.1;
+        preconditioner DILU;
+    }
+    k
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.1;
+        preconditioner DILU;
+    }
+    omega
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.1;
+        preconditioner DILU;
+    }
+}
+SIMPLE
+{
+    consistent 0;
+}
+
+relaxationFactors
+{
+    equations
+    {
+        h  0.7;
+        U  0.3;
+        k  0.7;
+        omega  0.7;
+    }
+    fields
+    {
+        rho  1.0;
+        p_rgh  0.7;
+    }
+}

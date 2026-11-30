@@ -1,0 +1,34 @@
+FoamFile
+{
+    version 2.0;
+    format ascii;
+    class volScalarField;
+    location 0;
+    object T;
+}
+dimensions      [0 0 0 1 0 0 0];
+internalField   uniform 318;
+
+boundaryField
+{
+    coolantInlet
+    {
+        type fixedValue;
+        value uniform 318;
+    }
+    coolantOutlet
+    {
+        type inletOutlet;
+        value uniform 318;
+        inletValue uniform 318;
+    }
+    coolant_to_mould
+    {
+        type compressible::turbulentTemperatureRadCoupledMixed;
+        qrNbr none;
+        qr none;
+        Tnbr T;
+        kappaMethod fluidThermo;
+        value uniform 318;
+    }
+}

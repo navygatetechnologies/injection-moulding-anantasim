@@ -1,0 +1,21 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    constant;
+    object      turbulenceProperties;
+}
+
+simulationType laminar;
+
+laminar
+{
+    model           generalizedNewtonian;
+
+    viscosityModel  CrossPowerLaw;
+    nuInf           0;
+    m               0;
+    n               0.7;
+    tauStar         27.7778;
+}

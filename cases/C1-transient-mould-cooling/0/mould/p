@@ -1,0 +1,34 @@
+FoamFile
+{
+    version 2.0;
+    format ascii;
+    class volScalarField;
+    location 0;
+    object p;
+}
+dimensions      [1 -1 -2 0 0 0 0];
+internalField   uniform 100000;
+
+boundaryField
+{
+    mouldOuter
+    {
+        type calculated;
+        value uniform 100000;
+    }
+    walls
+    {
+        type calculated;
+        value uniform 100000;
+    }
+    mould_to_part
+    {
+        type calculated;
+        value uniform 100000;
+    }
+    mould_to_coolant
+    {
+        type calculated;
+        value uniform 100000;
+    }
+}

@@ -1,0 +1,45 @@
+FoamFile
+{
+    version 2.0;
+    format ascii;
+    class volScalarField;
+    location 0;
+    object T;
+}
+dimensions      [0 0 0 1 0 0 0];
+internalField   uniform 323;
+
+boundaryField
+{
+    mouldOuter
+    {
+        type externalWallHeatFluxTemperature;
+        kappaMethod solidThermo;
+        mode coefficient;
+        Ta 298;
+        h uniform 10;
+        value $internalField;
+    }
+    walls
+    {
+        type zeroGradient;
+    }
+    mould_to_part
+    {
+        type compressible::turbulentTemperatureRadCoupledMixed;
+        qrNbr none;
+        qr none;
+        Tnbr T;
+        kappaMethod solidThermo;
+        value uniform 323;
+    }
+    mould_to_coolant
+    {
+        type compressible::turbulentTemperatureRadCoupledMixed;
+        qrNbr none;
+        qr none;
+        Tnbr T;
+        kappaMethod solidThermo;
+        value uniform 323;
+    }
+}

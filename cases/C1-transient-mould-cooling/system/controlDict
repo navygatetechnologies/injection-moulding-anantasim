@@ -1,0 +1,75 @@
+
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    system;
+    object      controlDict;
+}
+
+
+application chtMultiRegionFoam;
+startFrom latestTime;
+startTime 0.0;
+stopAt endTime;
+endTime 45.0;
+deltaT 0.001;
+writeControl adjustable;
+writeInterval 1.0;
+writeFormat binary;
+writePrecision 6;
+writeCompression no;
+timeFormat general;
+timePrecision 10;
+runTimeModifiable yes;
+adjustTimeStep yes;
+maxCo 1000.0;
+maxDeltaT 0.05;
+maxDi 1000.0;
+
+functions
+{
+    TOutlet
+    {
+        type            surfaceFieldValue;
+        libs            (fieldFunctionObjects);
+        writeControl    timeStep;
+        writeInterval   1;
+        log             yes;
+        writeFields     no;
+        regionType      patch;
+        name            coolantOutlet;
+        operation       areaAverage;
+        fields          (T);
+        region          coolant;
+    }
+    abort
+    {
+        type            abort;
+        libs            (utilityFunctionObjects);
+        file            "<case>/ABORT";
+        action          writeNow;
+    }
+    solverInfo_coolant
+    {
+        type            solverInfo; //residuals;
+        libs            (utilityFunctionObjects);
+        region          coolant;
+        fields    (U h k omega p_rgh rho);
+    }
+    solverInfo_mould
+    {
+        type            solverInfo; //residuals;
+        libs            (utilityFunctionObjects);
+        region          mould;
+        fields    (h);
+    }
+    solverInfo_part
+    {
+        type            solverInfo; //residuals;
+        libs            (utilityFunctionObjects);
+        region          part;
+        fields    (h);
+    }
+}

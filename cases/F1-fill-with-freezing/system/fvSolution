@@ -1,0 +1,80 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    system;
+    object      fvSolution;
+}
+
+solvers
+{
+    "p_rgh|sPhi.*"
+    {
+        solver PCG;
+        tolerance 1e-09;
+        relTol 0.02;
+        preconditioner DIC;
+    }
+    p_rghFinal
+    {
+        solver PCG;
+        tolerance 1e-09;
+        relTol 0.0;
+        preconditioner DIC;
+    }
+    "U.*"
+    {
+        solver smoothSolver;
+        tolerance 1e-08;
+        relTol 0.0;
+        smoother symGaussSeidel;
+    }
+    "T.*"
+    {
+        solver PBiCGStab;
+        tolerance 1e-10;
+        relTol 0.0;
+        preconditioner DILU;
+    }
+    "rho.*"
+    {
+        solver diagonal;
+
+    }
+    "alpha.*"
+    {
+        nAlphaCorr 1;
+        nAlphaSubCycles 2;
+        cAlphas ((melt and air) 1.0 (melt and frozen) 0.0 (air and frozen) 0.0);
+        solver smoothSolver;
+        tolerance 1e-08;
+        relTol 0.0;
+        smoother symGaussSeidel;
+    }
+    "pcorr.*"
+    {
+        solver PCG;
+        tolerance 1e-05;
+        relTol 0.0;
+        preconditioner DIC;
+    }
+}
+PIMPLE
+{
+    momentumPredictor 0;
+    nCorrectors 2;
+    nNonOrthogonalCorrectors 0;
+    nOuterCorrectors 1;
+}
+
+relaxationFactors
+{
+    equations
+    {
+        ".*"  1.0;
+    }
+    fields
+    {
+    }
+}

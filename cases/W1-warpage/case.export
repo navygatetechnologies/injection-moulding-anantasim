@@ -1,0 +1,14 @@
+P actions make_etude
+F comm case.comm D 1
+F mmed struct.med D 20
+F rmed case_res.med R 80
+F mess case.mess R 6
+F libr tables/_support_reaction.csv R 81
+F libr tables/_applied_total.csv R 82
+F libr tables/disp_bottom.csv R 83
+F libr tables/disp_hubtop.csv R 84
+F libr tables/disp_tip55.csv R 85
+F libr tables/disp_tip58.csv R 86
+F libr tables/stress_bottom.csv R 87
+F libr tables/stress_hubtop.csv R 88
+F libr coupling/warp.xyzt D 89

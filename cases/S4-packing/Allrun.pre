@@ -1,0 +1,93 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1    # run from this directory
+
+runApplication()
+{
+    APP_NAME="$1"
+    shift
+    LOG_FILE="log.$APP_NAME"
+    echo "Running $APP_NAME ($LOG_FILE)"
+    "$APP_NAME" "$@" > "$LOG_FILE" 2>&1
+    STATUS=$?
+    if [ $STATUS -ne 0 ]; then
+        echo "$APP_NAME failed with exit code $STATUS -- see $LOG_FILE" >&2
+        exit $STATUS
+    fi
+}
+
+runParallel()
+{
+    APP_NAME="$1"
+    NPROCS="$2"
+    LOG_FILE="log.$APP_NAME"
+    echo "Running $APP_NAME in parallel on $NPROCS process(es) ($LOG_FILE)"
+    mpirun --allow-run-as-root --oversubscribe -np "$NPROCS" "$APP_NAME" -parallel > "$LOG_FILE" 2>&1
+    STATUS=$?
+    if [ $STATUS -ne 0 ]; then
+        echo "$APP_NAME failed with exit code $STATUS -- see $LOG_FILE" >&2
+    fi
+    return $STATUS
+}
+
+runApplicationBestEffort()
+{
+    APP_NAME="$1"
+    shift
+    LOG_FILE="log.$APP_NAME"
+    echo "Running $APP_NAME ($LOG_FILE) [best effort]"
+    "$APP_NAME" "$@" > "$LOG_FILE" 2>&1
+    STATUS=$?
+    if [ $STATUS -ne 0 ]; then
+        echo "$APP_NAME failed with exit code $STATUS -- see $LOG_FILE" >&2
+    fi
+    return $STATUS
+}
+
+_MF_BACKUP="$(mktemp -d)"
+cp -a "0/." "$_MF_BACKUP/"
+echo "Running mapFields (log.mapFields)"
+_MF_DICT_BACKUP=""
+if [ -e system/mapFieldsDict ]; then
+    _MF_DICT_BACKUP="$(mktemp)"
+    cp -a system/mapFieldsDict "$_MF_DICT_BACKUP"
+fi
+cat > system/mapFieldsDict <<'_MF_DICT_EOF'
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      mapFieldsDict;
+}
+patchMap ( );
+cuttingPatches ( );
+_MF_DICT_EOF
+mapFields ../S2-cold-mould-fill -sourceTime 0.45 -mapMethod mapNearest > log.mapFields 2>&1
+_MF_STATUS=$?
+if [ -n "$_MF_DICT_BACKUP" ]; then
+    cp -a "$_MF_DICT_BACKUP" system/mapFieldsDict
+    rm -f "$_MF_DICT_BACKUP"
+else
+    rm -f system/mapFieldsDict
+fi
+if [ "$_MF_STATUS" -ne 0 ]; then
+    echo "mapFields failed with exit code $_MF_STATUS -- see log.mapFields" >&2
+    exit "$_MF_STATUS"
+fi
+for _mf_f in "$_MF_BACKUP"/*; do
+    _mf_name="$(basename "$_mf_f")"
+    case " T U p p_rgh alpha.melt " in
+        *" $_mf_name "*) ;;
+        *) cp "$_mf_f" "0/$_mf_name" ;;
+    esac
+done
+for _mf_f in "0"/*; do
+    [ -f "$_mf_f" ] || continue
+    _mf_name="$(basename "$_mf_f")"
+    if [ -e "$_MF_BACKUP/$_mf_name" ]; then continue; fi
+    case " T U p p_rgh alpha.melt " in
+        *" $_mf_name "*) ;;
+        *) rm -f "$_mf_f" ;;
+    esac
+done
+rm -rf "$_MF_BACKUP"

@@ -1,0 +1,97 @@
+\chapter{Parameters}
+\label{app:params}
+
+\begin{table}[H]
+\centering
+\caption{Process and numerical parameters of the fill runs.}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Quantity & S1 & S2 & S3 \\
+\midrule
+Melt inlet temperature & \SI{503}{K} & \SI{503}{K} & \SI{503}{K} \\
+Mould wall temperature & \SI{503}{K} & \SI{323}{K} & \SI{323}{K} \\
+Injection flow rate & \SI{1.164e-5}{m^3/s} & same & same \\
+Fill time to \SI{100}{\percent} & \SI{0.5}{s} & same & same \\
+Simulated time & \SI{0.45}{s} & same & same \\
+Vent pressure & \SI{1e5}{Pa} & same & same \\
+Surface tension & \SI{0.03}{N/m} & same & same \\
+Courant number (flow, interface) & 0.2, 0.2 & same & same \\
+Time step (typical, maximum) & \SI{1e-4}{s}, \SI{1e-3}{s} & same & same \\
+Laplacian / surface-normal gradient & limited 0.333 & same & same \\
+Melt density & \SI{900}{kg/m^3} & same & table, \cref{tab:s3-rho} \\
+$\tau^*_\nu$ & \SI{27.78}{m^2/s^2} & same & \SI{33.33}{m^2/s^2} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Packing (S4) and elastic-melt (S5) runs. Values not listed are as in the fill runs.}
+\label{tab:params-s4s5}
+\small
+\begin{tabularx}{\linewidth}{@{}lXX@{}}
+\toprule
+Quantity & S4 packing & S5 elastic melt \\
+\midrule
+Initial state & S2 fields at \SI{0.45}{s}, cell by cell & empty cavity, as S1 \\
+Gate & pressure \SI{31}{bar} absolute, melt \SI{503}{K} & flow rate as S1, melt \SI{503}{K} \\
+Vents & sealed, walls at \SI{323}{K} & open, \SI{1e5}{Pa} \\
+Mould wall & \SI{323}{K} & \SI{503}{K} (isothermal) \\
+Melt density & rPolynomial, \cref{tab:s4-melt} & \SI{900}{kg/m^3} \\
+Melt viscosity & quadratic $\eta_0(T)$ with Cross thinning, \cref{tab:s4-melt} &
+  Oldroyd-B: $\eta_s = \SI{100}{Pa.s}$, $\eta_p = \SI{900}{Pa.s}$, $\lambda = \SI{2}{ms}$ \\
+Air & Stokes, ideal gas & Stokes, ideal gas \\
+Simulated time & \SI{1}{s} hold & \SI{0.45}{s} \\
+Courant number (flow, interface) & 0.2, 0.2 & 0.2, 0.2 \\
+Maximum time step & \SI{1e-3}{s} & \SI{1e-3}{s} \\
+Pressure correctors (outer, inner) & 1, 2 & 1, 2 \\
+Stress stabilisation & none & relax $\vect\sigma \to 0$ at rate $1/\lambda$ where $\alpha_\text{melt} < \num{e-3}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Mould-cooling runs (C0 steady coolant flow, C1 transient cooling). Material data are in
+\cref{tab:cooling-props}.}
+\label{tab:params-c}
+\small
+\begin{tabularx}{\linewidth}{@{}lXX@{}}
+\toprule
+Quantity & C0 & C1 \\
+\midrule
+Regions solved & coolant (flow and energy) & part, mould and coolant (energy only) \\
+Coolant inlet & \SI{1.2}{m/s} in each of 4 channels, \SI{318}{K} & frozen C0 flow, \SI{318}{K} \\
+Coolant outlet & fixed pressure & as C0 \\
+Turbulence & $k$--$\omega$ SST, wall functions, $\mathrm{Pr}_t = 0.85$ & frozen from C0 \\
+Initial temperatures & -- & part \SI{503}{K}, mould \SI{323}{K}, water \SI{318}{K} \\
+Mould outer faces & -- & $h = \SI{10}{W/(m^2.K)}$ to \SI{298}{K} \\
+Region interfaces & -- & continuous $T$ and heat flux, no contact resistance \\
+Time stepping & 1000 steady iterations & implicit Euler, $\Delta t = \SI{0.05}{s}$, to \SI{45}{s} \\
+Diffusion number limit & -- & 1000 \\
+Laplacian / surface-normal gradient & -- & limited 0.333 in the solids \\
+Ejection criterion & -- & hottest part point below \SI{366}{K} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Warpage run W1.}
+\label{tab:params-w}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Quantity & Value \\
+\midrule
+Analysis & linear static, small strain, 3D solid \\
+Mesh & \num{74886} TETRA10 elements, \num{134924} nodes, element size 0.3 to \SI{0.75}{mm} \\
+Material (PP) & $E = \SI{1.3}{GPa}$, $\nu = 0.4$, $\alpha = \SI{1.5e-4}{K^{-1}}$, constant \\
+Temperature field & C1 part cell values at \SI{35}{s}, nearest cell to each node, in \si{\celsius} \\
+Load & cooling from that field to $T_\mathrm{room} = \SI{25}{\celsius}$, applied as $T = 2T_\mathrm{room} - T_\mathrm{ej}$
+  with reference $T_\mathrm{room}$ \\
+Supports & three bore-edge nodes at $z = 0$: $u_x, u_y, u_z$; $u_y, u_z$; $u_z$ \\
+Placement check & every node within \SI{5}{\percent} of the mesh diagonal of a CFD cell centre \\
+\bottomrule
+\end{tabularx}
+\end{table}

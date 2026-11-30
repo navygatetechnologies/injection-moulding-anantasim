@@ -1,0 +1,199 @@
+\chapter{Filling with freezing as a phase change}
+\label{ch:freezing}
+
+\section{Purpose}
+
+In S2 the melt that cools against the mould stays a liquid. It only becomes very viscous, through the no-flow cap
+of the Cross-WLF law (\cref{ch:materials}). F1 represents the frozen skin instead as a separate, immobile solid
+phase that grows out of the melt where it cools below a solidification temperature. F1 asks:
+\begin{itemize}
+  \item whether a phase-change model can freeze the skin during filling, and where it does so on this mesh;
+  \item whether melt and frozen material together conserve the injected volume;
+  \item how the frozen phase changes the filling pressure against the same melt without freezing (S1).
+\end{itemize}
+
+\section{Model}
+
+\paragraph{Three phases, one velocity.} The melt ($m$) and the air ($a$) move; the frozen polymer ($f$) is static.
+Each phase has a volume fraction, $\alpha_m + \alpha_a + \alpha_f = 1$, and the mixture shares one velocity and one
+temperature. All three phases are incompressible here: the solver accepts no other equation of state. The moving
+phases are advected as in the fill runs (\cref{eq:alpha}), with interface compression between melt and air only.
+
+\paragraph{Freezing (Lee).} Melt turns into frozen polymer where the temperature is below the activation temperature
+$T_a$, at the rate
+\begin{equation}
+  \dot m_{m\to f} = |C|\,\alpha_m\rho_m\,\frac{T_a - T}{T_a}\qquad (T < T_a),
+  \label{eq:lee}
+\end{equation}
+and not at all above it. $C$ is a rate constant: the larger it is, the more closely the frozen front follows the
+$T_a$ isotherm. The same model with $C > 0$ melts a solid above $T_a$. The rate acts on the cell's temperature, so a
+cell freezes as a whole once its centre has cooled below $T_a$.
+
+\paragraph{The frozen phase does not move (Voller--Prakash).} A momentum sink that grows with the frozen fraction
+holds the frozen material still:
+\begin{equation}
+  \vect S_u = -C_u\,\frac{\alpha_f^2}{(1 - \alpha_f)^3 + 10^{-3}}\,\vect U .
+\end{equation}
+To dominate, $C_u$ must be large against the melt's own viscous term, $\eta/\Delta x^2 \approx \SI{1.6e10}{kg/(m^3.s)}$
+for \SI{1000}{Pa.s} on \SI{0.25}{mm} cells. The value used in OpenFOAM's metal-melting tutorial, $C_u = 10^7$, is
+therefore far too small for a polymer. F1 uses $10^{12}$.
+
+\paragraph{No latent heat.} The latent heat of the transfer is the difference of the two phases' formation
+enthalpies. In OpenFOAM v2412 the freezing direction of the Lee model ($C < 0$) releases the wrong amount of latent
+heat (\cref{sec:lee-1d}; \cref{ch:gaps}). F1 therefore gives the melt and the frozen polymer the same formation
+enthalpy: freezing releases no heat. For PP the heat of crystallisation is of the order of \SI{100}{kJ/kg}, which
+would slow the growth of the skin; F1 leaves it out.
+
+\paragraph{Viscosity.} The melt has the constant zero-shear viscosity of S1 at \SI{503}{K}, \SI{1000}{Pa.s}, with the
+same Cross shear thinning, applied to the mixture. Unlike S2 the viscosity does not rise as the melt cools: the only
+way the skin stops flowing is by freezing.
+
+\section{Verification of the phase-change model}
+\label{sec:lee-1d}
+
+Three one-dimensional cases test the model before F1 (\cref{fig:lee-1d}).
+\begin{itemize}
+  \item \textbf{Adiabatic melting.} A solid at \SI{410}{K} with $T_a = \SI{400}{K}$, $C > 0$ and a latent heat of
+        \SI{100}{kJ/kg}. Energy conservation fixes the end state: the solid melts until the absorbed heat has
+        brought it to $T_a$, a melted fraction of $c_p(T_0 - T_a)/L = 0.21$. The model gives 0.212 and
+        \SI{400.001}{K}.
+  \item \textbf{Adiabatic freezing.} The mirror case: melt at \SI{390}{K}, $C < 0$. The exact answer is again 0.21
+        frozen and \SI{400}{K}. The model freezes 0.0015 and overheats to \SI{402}{K}: it releases about 170 times the
+        latent heat per kilogram frozen. In v2412 the implicit part of the freezing heat source has the wrong sign,
+        so the heat released is $|C|\alpha\rho\,(1 + T/T_a)L$ instead of $|C|\alpha\rho\,(T_a - T)/T_a\,L$.
+  \item \textbf{Melt on a cold wall, three phases, no latent heat.} A \SI{1.5}{mm} melt column under air on a wall at
+        \SI{323}{K}, cells of \SI{15}{\micro m}. The temperature follows the erf solution (\cref{eq:erf}) within
+        \SI{0.3}{K}. Melt plus frozen polymer is conserved exactly, and the three fractions sum to one within
+        $10^{-10}$. The frozen layer follows the $T_a$ isotherm about one cell behind: the finite freezing rate is the
+        lag.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{freeze-lee-1d.png}
+  \caption{The Lee model in one dimension. Left and centre: an adiabatic cell melting (correct) and freezing (wrong
+  latent heat). Right: the frozen layer of a melt column on a cold wall, without latent heat, against the erf
+  isotherm of $T_a$.}
+  \label{fig:lee-1d}
+\end{figure}
+
+\section{Set-up}
+
+\begin{itemize}
+  \item \textbf{Mesh and boundary conditions.} As S2: the cavity mesh of \cref{sec:cavity-mesh}; melt at \SI{503}{K}
+        through the gate at the same flow rate; walls at \SI{323}{K}; vents open.
+  \item \textbf{Phases.} Melt: $\rho = \SI{900}{kg/m^3}$, $c_p = \SI{2100}{J/(kg.K)}$, $\kappa = \SI{0.18}{W/(m.K)}$,
+        $\eta_0 = \SI{1000}{Pa.s}$ with Cross thinning ($n = 0.3$, $\tau^*_\nu = \SI{27.78}{m^2/s^2}$). Frozen polymer:
+        the same density, heat capacity and conductivity, as a solid. Air: $\rho = \SI{1.16}{kg/m^3}$, constant.
+  \item \textbf{Freezing.} $T_a = \SI{400}{K}$, $C = \SI{-2000}{s^{-1}}$, and a minimum melt fraction of 0.01 below
+        which a cell does not freeze. Equal formation enthalpies. $C_u = 10^{12}$ against both melt and air.
+  \item \textbf{Activation temperature.} \SI{400}{K} is the onset of crystallisation of a typical PP at moulding
+        cooling rates. It is higher than the no-flow temperature of the Cross-WLF cap in S2 (\SI{354}{K}), which is
+        the temperature at which the viscosity reaches \SI{1e5}{Pa.s}.
+  \item \textbf{Numerics.} As the fill runs: Courant numbers 0.2, no momentum predictor, limited 0.333
+        non-orthogonal correction, \SI{0.45}{s}.
+\end{itemize}
+
+\section{Results}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{freeze-F1-history.png}
+  \caption{F1. Left: inlet over-pressure against S1 (the same melt without freezing) and S2 (cold mould, viscosity
+  rising as the melt cools). Centre: frozen volume. Right: the time each frozen cell froze, against its fill time plus
+  the conduction time for its centre to cool to \SI{400}{K}.}
+  \label{fig:f1-history}
+\end{figure}
+
+\paragraph{The skin freezes where the melt arrived first.} The first frozen polymer appears at \SI{0.05}{s}. By
+\SI{0.45}{s} there is \SI{27.1}{mm^3} of it, \SI{0.47}{\percent} of the cavity, in \num{1346} cells that are more
+than half frozen (\cref{fig:f1-map}):
+\begin{itemize}
+  \item \SI{18.1}{mm^3} on the outside of the hub, where the blades leave it;
+  \item \SI{4.0}{mm^3} on the bore, the core pin's surface;
+  \item \SI{4.8}{mm^3} as partly frozen cells along the blades and the plate, none of them more than half frozen;
+  \item almost none (\SI{0.3}{mm^3}) in the body of the hub.
+\end{itemize}
+Every frozen cell touches the mould: their centres lie 0.04 to \SI{0.13}{mm} from the wall, the first cell layer.
+These are the hub's cells, filled first (median fill time \SI{0.125}{s}) and finer than the plate's.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{freeze-F1-map.png}
+  \caption{F1 at \SI{0.45}{s}. Left: frozen volume, seen from above. Right: temperature on a section through the axis
+  between two blades, with the frozen cells circled.}
+  \label{fig:f1-map}
+\end{figure}
+
+\paragraph{Freezing follows the temperature.} Every frozen cell is below $T_a$: the warmest is at \SI{394}{K}. Of
+the filled cells below $T_a$, \SI{84}{\percent} are frozen. The others are within a few kelvin of $T_a$ (mean
+\SI{396}{K}) and already a fifth frozen: at $T_a - T = \SI{4}{K}$, \cref{eq:lee} needs about
+$T_a/(|C|(T_a - T)) = \SI{0.05}{s}$ to freeze a cell.
+
+\paragraph{Filling pressure.} F1's inlet pressure follows S1's within a few per cent from \SI{0.15}{s}, and ends at
+\SI{13.28}{bar} against \SI{13.23}{bar} (\cref{fig:f1-history}, left). The two runs differ only by the freezing, so the
+frozen skin does not measurably raise the filling pressure. S2 needs \SI{29.5}{bar}. S2's extra pressure therefore
+comes from the viscosity of the cooling melt next to the walls, not from flow area lost to a solid skin.
+
+\paragraph{Temperatures against S2.} Over the cells filled in both runs, F1 is on average \SI{1.4}{K} colder than
+S2, and the wall cells average 447 and \SI{442}{K}. S2 has three times as much melt below \SI{400}{K}
+(\SI{75}{mm^3} against \SI{24}{mm^3} in F1). In S2 the cooling wall layer becomes viscous and slows down, so less hot
+melt sweeps past it; in F1 the melt keeps its viscosity until it freezes and keeps flowing along the wall.
+
+\section{Hand checks}
+
+\begin{table}[H]
+\centering
+\caption{F1 against hand values.}
+\label{tab:f1-checks}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Quantity & Hand & F1 & Difference \\
+\midrule
+Melt and frozen volume at \SI{0.40}{s}, $Qt$ & \SI{4657}{mm^3} & \SI{4655}{mm^3} & \SI{-0.04}{\percent} \\
+Inlet over-pressure at \SI{0.45}{s}, S1 (no freezing) & \SI{13.23}{bar} & \SI{13.28}{bar} & \SI{0.4}{\percent} \\
+Frozen cells below $T_a$ & all & all (max \SI{394}{K}) & -- \\
+Freeze time minus (fill $+$ conduction time), median & 0 & \SI{+0.011}{s} & $<$ output step \\
+Melt below $T_a$, stagnant-melt erf & \SI{308}{mm^3} & \SI{24}{mm^3} & flow \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Volume.} With equal densities, melt plus frozen polymer must equal the injected volume $Qt$ until
+        melt leaves through the vents. It does within \SI{0.04}{\percent} up to \SI{0.42}{s}. Melt reaches the vents at
+        \SI{0.39}{s}; by \SI{0.45}{s} the sum is \SI{0.56}{\percent} below $Qt$, the melt that has left.
+  \item \textbf{Pressure.} S1 has the same melt, mesh, flow rate and numerics, without freezing, and was checked
+        against the Hele-Shaw estimate in \cref{ch:filling}.
+  \item \textbf{When each cell freezes.} A wall cell whose centre is a distance $y$ from the mould reaches $T_a$ by
+        conduction (\cref{eq:erf}) after $t = \bigl(y/(2\,\mathrm{erf}^{-1}\theta_a)\bigr)^2/a$ of contact, with
+        $\theta_a = (T_a - T_w)/(T_m - T_w) = 0.43$. For the hub's wall cells ($y \approx \SI{0.075}{mm}$) that is
+        \SI{0.09}{s}. Added to each cell's fill time, it predicts the time the cell froze with a median error of
+        \SI{+0.011}{s}, inside the \SI{0.025}{s} output interval (\cref{fig:f1-history}, right). The scatter comes
+        from the flow along the wall, which this one-dimensional estimate leaves out.
+  \item \textbf{Where nothing freezes.} The same estimate, applied to every filled cell as if the melt had stood
+        still since it arrived, puts \SI{308}{mm^3} below $T_a$ by \SI{0.45}{s}; F1 has \SI{24}{mm^3}. Where melt keeps
+        flowing, it carries heat to the wall layer and stops it cooling. A plate cell, whose centre is
+        \SI{0.15}{mm} from the wall, would need \SI{0.37}{s} of contact with stagnant melt, which the plate never gets
+        during filling.
+\end{itemize}
+
+\section{Limits}
+
+\begin{itemize}
+  \item \textbf{No latent heat.} The heat of crystallisation, of the order of \SI{100}{kJ/kg} for PP, would slow
+        the skin's growth. OpenFOAM v2412 cannot release it correctly for freezing (\cref{sec:lee-1d}).
+  \item \textbf{The skin is one cell thick.} The frozen layer is quantised by the mesh: a cell freezes whole once its
+        centre is below $T_a$. During filling only wall cells whose centre is within about \SI{0.13}{mm} of the
+        mould froze. The true
+        skin, about \SI{0.1}{mm} thick (\cref{ch:filling}), would need cells of a few hundredths of a millimetre at the
+        wall.
+  \item \textbf{Viscosity independent of temperature.} The melt flows at its \SI{503}{K} viscosity until it freezes.
+        Between the processing and the freezing temperature a real melt thickens by a factor of about ten
+        (\cref{ch:materials}), which is what S2 captures and F1 does not.
+  \item \textbf{Incompressible air.} The solver accepts only incompressible phases, so the air leaves the vents
+        without being compressed; packing (\cref{ch:packing}) cannot be done with this solver.
+  \item \textbf{A single freezing temperature.} Crystallisation depends on the cooling rate; a fixed $T_a$ is a
+        simplification.
+\end{itemize}

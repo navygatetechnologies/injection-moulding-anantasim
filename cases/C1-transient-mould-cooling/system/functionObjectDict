@@ -1,0 +1,61 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    system;
+    object      functionObjectDict;
+}
+
+
+functions
+{
+    cellCentresPart_cellCentres
+    {
+        type            writeCellCentres;
+        libs            (fieldFunctionObjects);
+        region          part;
+        executeControl  writeTime;
+        writeControl    writeTime;
+    }
+    qInterface
+    {
+        type            wallHeatFlux;
+        libs            (fieldFunctionObjects);
+        patches         (coolant_to_mould);
+        qr              qr;
+        executeControl  writeTime;
+        executeInterval 1;
+        writeControl    timeStep;
+        timeInterval    1;
+        region          coolant;
+    }
+    partTmax
+    {
+        type            volFieldValue;
+        libs            (fieldFunctionObjects);
+        region          part;
+        fields          (T);
+        operation       max;
+        regionType      all;
+        postOperation   none;
+        writeFields     false;
+        log             true;
+        writeControl    timeStep;
+        writeInterval   1;
+    }
+    partTavg
+    {
+        type            volFieldValue;
+        libs            (fieldFunctionObjects);
+        region          part;
+        fields          (T);
+        operation       volAverage;
+        regionType      all;
+        postOperation   none;
+        writeFields     false;
+        log             true;
+        writeControl    timeStep;
+        writeInterval   1;
+    }
+}

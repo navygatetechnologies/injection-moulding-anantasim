@@ -1,0 +1,18 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    constant;
+    object      fvOptions;
+}
+
+
+symmTensorPhaseLimitStabilization1
+{
+    type            symmTensorPhaseLimitStabilization;
+
+    field           sigma.melt;
+    rate            rLambda.melt;
+    residualAlpha   0.001;
+}

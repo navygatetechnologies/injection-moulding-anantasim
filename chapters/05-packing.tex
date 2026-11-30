@@ -1,0 +1,179 @@
+\chapter{Packing}
+\label{ch:packing}
+
+\section{Purpose}
+
+At the end of filling the melt has the volume of the cavity, but it then cools and shrinks by up to
+\SI{17}{\percent}. During packing the machine holds pressure at the gate so that more melt flows in to make up
+this shrinkage. Two effects drive the inflow:
+\begin{itemize}
+  \item the melt is slightly compressible, so higher pressure packs more mass into the same volume;
+  \item cooling melt contracts, and the space it frees is refilled from the gate.
+\end{itemize}
+S4 continues S2 from the end of its fill and holds the gate at constant pressure for \SI{1}{s}.
+
+\section{Model}
+
+\subsection{Compressible melt}
+
+A density that depends on pressure and temperature is needed. OpenFOAM v2412 has no Tait equation of state.
+Its \texttt{rPolynomial} law is linear in pressure:
+\begin{equation}
+  \frac{1}{\rho} = C_0 + C_1 T + C_2 T^2 - C_3\,p - C_4\,p\,T .
+  \label{eq:rpoly}
+\end{equation}
+It was fitted by least squares to the melt branch of the representative Tait description,
+\begin{equation}
+  v(T,p) = v_0(T)\left[1 - 0.0894\ln\left(1 + \frac{p}{B(T)}\right)\right],\qquad
+  B(T) = b_{3m}\,e^{-b_{4m}(T - b_5)},
+\end{equation}
+with $b_{3m} = \SI{1e8}{Pa}$ and $b_{4m} = \SI{4.7e-3}{K^{-1}}$. The fit covers \SIrange{400}{520}{K} and
+\SIrange{0}{500}{bar} and is within \SI{0.32}{\percent} of the Tait density there (\cref{tab:s4-melt}). At
+\SI{503}{K} the melt compressibility is \SI{1.36e-9}{Pa^{-1}}, so \SI{30}{bar} raises the density by
+\SI{0.4}{\percent}. The fit has no crystallisation step: below \SI{413}{K} it continues the melt branch.
+
+\begin{table}[H]
+\centering
+\caption{S4 melt model.}
+\label{tab:s4-melt}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Density, \cref{eq:rpoly} & $C_0 \ldots C_4$ = \num{8.160123e-4}, \num{1.166126e-6}, \num{-2.895557e-10},
+  \num{-1.126231e-12}, \num{4.891843e-15} (SI units) \\
+Zero-shear viscosity & $\eta_0(T) = \num{8.929e4} - \num{334.75}\,T + \num{0.31638}\,T^2$ \si{Pa.s} \\
+Specific heat, conductivity & \SI{2100}{J/(kg.K)}, \SI{0.18}{W/(m.K)} \\
+Shear thinning & Cross, $n = 0.3$, $\tau^*_\nu = \SI{33.33}{m^2/s^2}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Viscosity with a compressible melt}
+
+OpenFOAM v2412 compiles no combination of a tabulated viscosity with \texttt{rPolynomial} (\cref{ch:gaps}). The
+viscosity must therefore be a polynomial in $T$. The Cross-WLF $\eta_0(T)$ is exponential, so a quadratic fitted to the
+flowing range, \SIrange{430}{530}{K}, was used. It is within \SI{12}{\percent} there, is \SI{959}{Pa.s} at
+\SI{503}{K}, and stays positive everywhere: its minimum is \SI{745}{Pa.s} at \SI{529}{K}. Its price is the cold
+skin. At \SI{323}{K} it gives \SI{1.4e4}{Pa.s} against the Cross-WLF cap of \SI{1e5}{Pa.s}, so the skin in S4 is
+softer than in S2.
+
+\subsection{Conditions}
+
+\begin{itemize}
+  \item \textbf{Initial state.} The fields of S2 at \SI{0.45}{s} ($\alpha$, $T$, $\vect{U}$, $p$, $p_{rgh}$),
+        copied cell by cell. The melt fills \SI{90}{\percent} of the cavity, and \SI{588}{mm^3} of air remains at
+        the plate rim and in the blade tips (\cref{fig:s4-air}, left).
+  \item \textbf{Gate.} Pressure held at \SI{31}{bar} absolute, a little above S2's final fill pressure. Melt
+        enters at \SI{503}{K}.
+  \item \textbf{Vents.} Sealed and treated as walls at \SI{323}{K}. With vents of the usual few hundredths of a
+        millimetre, air escapes and melt does not; here neither escapes. The air left at the end of filling is
+        therefore trapped and compressed, which is a deliberately unvented mould.
+  \item \textbf{Walls.} \SI{323}{K}, no slip.
+  \item \textbf{Energy.} Both phases use enthalpy as the energy variable, because the two-phase mixture sums the
+        two phase energies.
+\end{itemize}
+
+\section{Results}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{pack-S4.png}
+  \caption{S4. Left: gate inflow against the conduction-shrinkage estimate (log axes). Middle: melt mass gained
+  against the integrated inflow. Right: trapped-air volume against the ideal-gas volume of its mass, and the
+  mean air temperature.}
+  \label{fig:s4}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{pack-S4-air.png}
+  \caption{Cells that are mostly air, coloured by height, at the start of the hold and after \SI{1}{s}. The
+  air ends up in the top outer corner of each blade tip, plus a few cells at the bottom edge of the bore.}
+  \label{fig:s4-air}
+\end{figure}
+
+\subsection{Two stages of inflow}
+
+The gate inflow has two clear stages (\cref{fig:s4}, left).
+\begin{enumerate}
+  \item \textbf{Compression of the trapped air, the first \SI{0.05}{s}.} Melt keeps entering at about the fill
+        rate (\SI{1.4e-5}{m^3/s}), pushing the air into the blade-tip corners until the air pressure balances the
+        gate. In \SI{0.05}{s}, \SI{575}{mm^3} of melt enters and the air shrinks from \SI{588}{mm^3} to
+        \SI{45}{mm^3} at \SI{25}{bar}.
+  \item \textbf{Shrinkage-driven packing.} The inflow then drops by a factor of thirty and decays as
+        $t^{-0.52}$. This is the rate at which the cooled layer at the walls contracts.
+\end{enumerate}
+
+For a wall suddenly at $T_w$, the excess density of the cooled layer per unit wall area is
+$\int (\rho(T) - \rho_m)\,\dd y = |\partial\rho/\partial T|\,(T_m - T_w)\,2\sqrt{a t_c/\pi}$, from
+\cref{eq:erf}. Its growth must be fed from the gate:
+\begin{equation}
+  Q(t) \approx \frac{A_w}{\rho_\text{in}}\left|\frac{\partial\rho}{\partial T}\right|(T_m - T_w)
+  \sqrt{\frac{a}{\pi t_c}} .
+  \label{eq:packflow}
+\end{equation}
+The inputs are:
+\begin{itemize}
+  \item the wall area, including the sealed vents: $A_w = \SI{7385}{mm^2}$;
+  \item $|\partial\rho/\partial T| = \SI{0.545}{kg/(m^3.K)}$ from \cref{eq:rpoly} at \SI{450}{K} and \SI{30}{bar};
+  \item $T_m - T_w = \SI{180}{K}$;
+  \item the contact time $t_c$: the hold time plus the volume-mean contact time at the end of filling,
+        \SI{0.21}{s}.
+\end{itemize}
+\Cref{eq:packflow} gives \SI{1.52e-7}{m^3/s} at $t = \SI{1}{s}$ against \SI{1.63e-7}{m^3/s} simulated
+(\SI{-7}{\percent}), and \SI{1.98e-7}{m^3/s} against \SI{2.39e-7}{m^3/s} at \SI{0.5}{s}. The estimate falls short
+early on, while the air is still being compressed, and approaches the simulation as the hold goes on.
+
+\subsection{Where the packed mass goes}
+
+Over the \SI{1}{s} hold the melt mass in the cavity rises from \SI{4.005}{g} to \SI{4.631}{g}, i.e.\ by
+\SI{15.6}{\percent}. This equals the integrated gate inflow, \SI{0.6258}{g}, to within \SI{0.1}{mg}
+(\cref{fig:s4}, middle). The gain splits into three parts, computed from the fields at the start and end of the
+hold:
+
+\begin{table}[H]
+\centering
+\caption{Mass packed in during the \SI{1}{s} hold.}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Filling the space the air gave up & \SI{0.458}{g} & \SI{73}{\percent} \\
+Making up thermal contraction & \SI{0.162}{g} & \SI{26}{\percent} \\
+Compressing the melt & \SI{0.006}{g} & \SI{1}{\percent} \\
+\midrule
+Total (equals the gate inflow) & \SI{0.626}{g} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Compression contributes little. The mean melt pressure rises from \SI{13.4}{bar} at the end of filling to about
+\SI{30}{bar}, and at \SI{1.36e-9}{Pa^{-1}} that is \SI{0.2}{\percent} of the mass. Thermal contraction matters more:
+the mean melt temperature falls from \SI{480}{K} to \SI{420}{K} during the hold, and every kelvin of cooling must
+be paid for with melt from the gate.
+
+\subsection{Trapped air}
+
+The vents are sealed, so the air is a fixed mass. That mass, $\int (1-\alpha)\,p/(RT)\,\dd V$, stays at
+\SIrange{938}{944}{\micro g} throughout the hold (\SI{0.6}{\percent}). The air pressure and temperature follow the
+ideal-gas law exactly: the volume $mRT/p$ from the mean pressure and temperature of the air cells coincides with
+the air volume (\cref{fig:s4}, right). After \SI{1}{s} the air occupies \SI{33}{mm^3} at \SI{28.2}{bar} and
+\SI{340}{K}.
+
+The compression is fast, but far from adiabatic. Compressing \SI{588}{mm^3} of air adiabatically from
+\SI{1}{bar} and \SI{410}{K} to \SI{28}{bar} would heat it to about \SI{1060}{K}. That is the ``diesel effect''
+behind burn marks at unvented corners. The simulated air reaches a mean of only \SI{460}{K} (peak \SI{547}{K}) at
+\SI{0.05}{s}, and then cools towards the mould temperature. The pockets are a few tenths of a millimetre thick.
+At \SI{25}{bar} the thermal diffusivity of air is about \SI{1.2e-6}{m^2/s}, so a \SI{0.3}{mm} pocket loses its heat
+in $\delta^2/a \approx \SI{0.08}{s}$, the same time as the compression itself. The air pressure stays
+\SI{3}{bar} below the gate pressure. That difference drives the remaining packing flow through the cooling,
+increasingly viscous melt.
+
+\subsection{Limits}
+
+\begin{itemize}
+  \item \textbf{The gate never freezes.} It is a wide ring fed with melt at a fixed \SI{503}{K}. A real gate is a
+        small, cooled passage that freezes after a few seconds and ends packing. Here the packing inflow would
+        decay as $t^{-1/2}$ indefinitely.
+  \item \textbf{No crystallisation step.} The density of the cooled skin follows the melt branch, so the mass
+        needed to make up contraction below \SI{413}{K} is underestimated.
+  \item \textbf{Soft skin.} The polynomial viscosity makes the cold skin about seven times softer than the Cross-WLF
+        cap. Little flow passes through the skin during packing, so the effect on the packed mass is small.
+\end{itemize}

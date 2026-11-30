@@ -1,0 +1,284 @@
+\chapter{Filling}
+\label{ch:filling}
+
+\section{Governing equations}
+\label{sec:fill-eqs}
+
+The cavity holds two immiscible fluids, melt (1) and air (2). Both are tracked with one velocity, one pressure
+and one temperature, and with the melt volume fraction $\alpha$ (the volume-of-fluid method,
+\citealp{hirt1981vof}). Each phase conserves its own mass,
+\begin{equation}
+  \frac{\partial (\alpha_i \rho_i)}{\partial t} + \nabla\cdot(\alpha_i \rho_i \vect{U}) = 0, \qquad
+  \alpha_1 = \alpha,\ \alpha_2 = 1 - \alpha,
+\end{equation}
+which, expanded, transports $\alpha$ with a source from the change of the phase densities:
+\begin{equation}
+  \frac{\partial \alpha}{\partial t} + \nabla\cdot(\alpha\vect{U}) + \nabla\cdot\big(\alpha(1-\alpha)\vect{U}_c\big)
+  = -\frac{\alpha}{\rho_1}\Dt{\rho_1}.
+  \label{eq:alpha}
+\end{equation}
+The third term is an artificial compression that keeps the interface sharp ($\vect{U}_c = c_\alpha|\vect{U}|
+\hat{\vect{n}}$, $c_\alpha = 1$). The two phase equations together give the volume balance
+$\nabla\cdot\vect{U} = -\sum_i (\alpha_i/\rho_i)\,\mathrm{D}\rho_i/\mathrm{D}t$. Air density follows the ideal-gas law and
+the melt density its own equation of state. That equation of state is constant in S1 and S2, depends on
+temperature in S3 and on pressure and temperature in S4.
+
+The mixture momentum equation is
+\begin{equation}
+  \frac{\partial (\rho\vect{U})}{\partial t} + \nabla\cdot(\rho\vect{U}\vect{U}) = -\nabla p
+  + \nabla\cdot\left[\mu_\text{eff}\left(\nabla\vect{U} + \nabla\vect{U}^\mathsf{T}
+  - \tfrac{2}{3}(\nabla\cdot\vect{U})\tens{I}\right)\right] + \sigma\kappa_s\nabla\alpha ,
+\end{equation}
+where:
+\begin{itemize}
+  \item $\rho = \alpha\rho_1 + (1-\alpha)\rho_2$ is the mixture density;
+  \item $\mu_\text{eff}$ is the generalized Newtonian mixture viscosity of \cref{ch:materials};
+  \item $\sigma = \SI{0.03}{N/m}$ is the surface tension and $\kappa_s$ the interface curvature.
+\end{itemize}
+Gravity is neglected: the hydrostatic head of melt over the \SI{10}{mm} part height is about \SI{1}{mbar}, against pressures of tens of bar.
+
+Temperature follows the mixture energy equation in its temperature form,
+\begin{equation}
+  \frac{\partial (\rho T)}{\partial t} + \nabla\cdot(\rho\vect{U}T) - \nabla\cdot\left(\frac{\kappa}{c_v}\nabla T\right)
+  + \left(\frac{\alpha}{c_{v,1}} + \frac{1-\alpha}{c_{v,2}}\right)\left[\nabla\cdot(p\vect{U})
+  + \frac{\partial(\rho K)}{\partial t} + \nabla\cdot(\rho\vect{U}K)\right] = 0,
+\end{equation}
+with $K = |\vect{U}|^2/2$. The bracket holds the pressure work and the change of kinetic energy. Through it the
+work the pressure does against viscous friction appears as heat, i.e.\ as viscous dissipation.
+
+\section{Conditions}
+
+\begin{itemize}
+  \item \textbf{Gate.} Volumetric inflow $Q = \SI{1.164e-5}{m^3/s}$, which fills the \SI{5821}{mm^3} cavity in
+        \SI{0.5}{s}. Melt only ($\alpha = 1$) at \SI{503}{K}. The pressure is whatever is needed to push the flow
+        through.
+  \item \textbf{Walls.} No slip. Fixed mould temperature: \SI{503}{K} in S1 (an isothermal reference that isolates
+        the flow) and \SI{323}{K} in S2 (a typical PP mould temperature).
+  \item \textbf{Vents.} Fixed pressure \SI{1}{bar}. Air leaves freely; melt also leaves once it arrives.
+  \item \textbf{Initial state.} The cavity is full of air at \SI{1}{bar} and the mould temperature.
+\end{itemize}
+
+\paragraph{Numerics.} Time is advanced by a pressure-implicit method with two pressure corrections per step, no
+momentum predictor and one outer iteration. The time step is set by a Courant number of 0.2 on both the flow and
+the interface. At 0.5 a shear-thinning melt front breaks into fingers and traps air: the viscosity is taken from
+the previous step's shear rate, so it lags the flow. 0.2 is clean. Convection of $\alpha$ uses the van Leer
+limiter. The non-orthogonal correction is limited to one third (\cref{sec:nonorth}). Fields are written every
+\SI{0.025}{s}. Every fill run stops at \SI{0.45}{s}, i.e.\ at \SI{90}{\percent} of the cavity volume, before melt reaches
+the vents in quantity.
+
+\section{Results: S1 and S2}
+\label{sec:fill-results}
+
+\subsection{Volume conservation}
+
+The integrated melt volume $\int\alpha\,\dd V$ follows the injected volume $Qt$ to within \SI{0.08}{\percent} (S1)
+and \SI{0.11}{\percent} (S2) at \SI{0.45}{s} (\cref{fig:fill-pv}, right). The interface transport neither
+loses nor creates melt. At \SI{0.45}{s} melt has only just reached the vents: the first melt arrives there at
+\SI{0.436}{s} (S1) and \SI{0.439}{s} (S2).
+
+\subsection{Fill pattern}
+
+\Cref{fig:fill-sections,fig:fill-blades} map the time at which each cell first became more than half melt.
+\begin{itemize}
+  \item The melt fills the hub annulus and turns into the back plate by \SI{0.075}{s}.
+  \item It then spreads as a nearly circular front across the plate.
+  \item From \SI{0.1}{s} it rises into the eight blades. Each blade fills from two sides, from the hub along its
+        root and from the plate along its bottom edge, so the front inside a blade runs diagonally from root to
+        tip.
+  \item The last regions to fill are the plate rim between blades and the top outer corners of the blade tips.
+        Those are where the vents are. The two fronts in a blade meet without trapping a pocket, so no weld line
+        forms inside the blades.
+\end{itemize}
+
+At \SI{0.45}{s} the unfilled volume is \SI{573}{mm^3} in S1 (plate rim \SI{247}{mm^3}, blade tips \SI{324}{mm^3})
+and \SI{497}{mm^3} in S2. The cold mould hardly changes the pattern: the flow is pressure-driven, and the frozen
+skin is only a few percent of the wall thickness during filling.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{fill-sections-S1S2.png}
+  \caption{Fill time on two sections. Top: back plate, mid-thickness. Bottom: blades and hub at mid-height
+  ($z = \SI{5.5}{mm}$). Left S1 (mould \SI{503}{K}), right S2 (mould \SI{323}{K}). Orange: air at \SI{0.45}{s}.}
+  \label{fig:fill-sections}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fill-blades-S1S2.png}
+  \caption{Fill time on the blade surface unrolled to radius and height, averaged over the eight blades. Each
+  blade fills from the hub (left) and from the plate (bottom).}
+  \label{fig:fill-blades}
+\end{figure}
+
+\subsection{Inlet pressure}
+
+The flow is a thin-cavity creeping flow: the Reynolds number based on the wall thickness is below
+\num{1e-3}. Its pressure can therefore be estimated with the generalised Hele-Shaw (lubrication) approximation
+of \citet{hieber1980hele}. Locally the flow is a fully developed slit flow of the Cross fluid, whose flow
+rate per unit width $q$ is related to the pressure gradient $G$ by
+\begin{equation}
+  q(G) = 2\int_0^{h/2} y\,\dot\gamma\big(\tau = G y\big)\,\dd y,
+  \label{eq:slitq}
+\end{equation}
+with $\dot\gamma(\tau)$ the inverse of the flow curve $\tau = \eta(\dot\gamma)\dot\gamma$. The derivation is in
+\cref{app:hele-shaw}. The impeller is treated as the hub annulus in series with the plate and the eight
+blades in parallel. The plate and blades share the gap $h = \SI{1.5}{mm}$, so they act as one slit of width
+$W(r) = 2\pi r + 8\times\SI{8}{mm}$. Integrating $G$ along the radius up to the front position given by the
+filled volume gives the inlet over-pressure at each instant.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fill-pressure-volume-S1S2.png}
+  \caption{Left: gate over-pressure, S1 and S2, against the isothermal Hele-Shaw estimate. Right: melt
+  volume against the injected volume $Qt$.}
+  \label{fig:fill-pv}
+\end{figure}
+
+S1 reaches \SI{13.2}{bar} at \SI{0.45}{s} against an estimate of \SI{10.9}{bar}, \SI{21}{\percent} higher
+(\cref{fig:fill-pv}, left). The two curves have the same shape: a step as the melt turns from the hub into the
+plate at \SI{0.08}{s}, then a nearly linear rise as the flow length grows. The estimate leaves out:
+\begin{itemize}
+  \item the turn from the hub into the plate;
+  \item the entry into each blade;
+  \item the fountain flow at the front;
+  \item the three-dimensional corners where blades meet the plate.
+\end{itemize}
+Each of these adds pressure, so an underestimate of this size is expected.
+
+S2 needs \SI{29.5}{bar}, 2.2 times S1. The cold walls raise the viscosity of the melt next to them. They also
+grow a skin that is effectively solid, so the flowing channel narrows. In a slit the pressure gradient grows
+roughly like $h^{-(1+2n)}$, which for $n = 0.3$ is $h^{-1.6}$.
+
+In S1 the melt is shear-thinned to as little as \SI{70}{Pa.s} at the walls, against $\eta_0 = \SI{1000}{Pa.s}$; the
+median over the melt is \SI{350}{Pa.s}. A Newtonian melt of \SI{1000}{Pa.s} would need several times the
+pressure.
+
+\subsection{Viscous heating}
+
+With an isothermal mould (S1), the only heat source is viscous dissipation. The hottest melt cell is
+\SI{0.64}{K} above the inlet temperature at \SI{0.45}{s}, and the melt mean is \SI{0.37}{K} above. The adiabatic
+limit, in which all the pressure work is turned into heat in the melt, is
+$\Delta T = \Delta p/(\rho c_p) = \SI{13.2e5}{Pa}/(900\times 2100) = \SI{0.70}{K}$. The simulated maximum is just
+below it, as it must be, because the walls take some heat away. Viscous heating is negligible at this fill
+speed.
+
+\subsection{Frozen skin}
+
+In S2 heat flows from the melt into the \SI{323}{K} walls. Over the short contact times of filling, the melt
+near a wall behaves like a semi-infinite solid suddenly brought into contact with a cold wall. Its temperature
+is the conduction solution~\citep{carslaw1959conduction}:
+\begin{equation}
+  T(y, t) = T_w + (T_m - T_w)\,\mathrm{erf}\!\left(\frac{y}{2\sqrt{a t}}\right),
+  \label{eq:erf}
+\end{equation}
+where $y$ is the distance from the wall and $t$ the time since the melt arrived there. For a plate with both
+faces cold, the product of the two one-sided solutions is accurate while the two thermal layers do not overlap.
+\Cref{fig:fill-wallT} compares the simulated temperature across the back plate at radii of 12 and \SI{16}{mm}.
+There the melt has been in contact for \SI{0.30}{s} and \SI{0.20}{s}, respectively.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fill-wallT-S2.png}
+  \caption{S2 temperature across the back plate at \SI{0.45}{s}: the cells, grouped into the five \SI{0.3}{mm}
+  layers, against the two-sided erf solution and its average over each layer.}
+  \label{fig:fill-wallT}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Back-face layer ($z < \SI{0.3}{mm}$).} The cells are at \SI{414}{K} ($r = \SI{12}{mm}$) and
+        \SI{427}{K} ($r = \SI{16}{mm}$). The erf solution evaluated at the cell centre gives 408 and \SI{424}{K}.
+        Averaged over the cell it gives 401 and \SI{414}{K}.
+  \item \textbf{Interior layers.} They agree within a few kelvin.
+  \item \textbf{Front-face layer ($z > \SI{1.2}{mm}$).} It is warmer and more scattered, because at these radii
+        part of the plate's front face is not a wall but the root of a blade, through which hot melt keeps flowing.
+\end{itemize}
+
+The no-flow temperature ($\eta_0$ at its cap) is \SI{354}{K}. By \cref{eq:erf}, melt below \SI{400}{K} lies within
+\SI{0.11}{mm} of the wall at $r = \SI{16}{mm}$ and \SI{0.14}{mm} at $r = \SI{12}{mm}$. That is half of one
+\SI{0.3}{mm} cell. The cavity mesh therefore resolves the temperature at the centre of the first cell well, but
+it cannot resolve the frozen skin itself. In S2 the skin acts through the high viscosity of the wall cells, up
+to \SI{4.9e4}{Pa.s}, rather than as a separately resolved solid layer.
+
+\section{S3: temperature-dependent melt density}
+\label{sec:s3}
+
+\subsection{Model}
+
+A polypropylene melt at \SI{503}{K} is about \SI{17}{\percent} less dense than the solid part at room
+temperature. S1 and S2 ignore this by giving the melt the solid density. S3 repeats S2 with the density as a
+function of temperature, $\rho(T)$ at atmospheric pressure. The values are taken from a representative two-domain
+Tait description:
+\begin{itemize}
+  \item melt branch: $v = b_{1m} + b_{2m}(T - b_5)$;
+  \item solid branch: $v = b_{1s} + b_{2s}(T - b_5)$;
+  \item the crystallisation step at $b_5 = \SI{413}{K}$ spread over \SI{408}{K} to \SI{418}{K}
+        (\cref{tab:s3-rho}).
+\end{itemize}
+Every other melt property is also a temperature table: viscosity, conductivity and specific heat, the last held
+constant here. The density ignores pressure (no compressibility), so S3 shows shrinkage on cooling, not packing.
+
+Because the hot melt is now lighter, the kinematic transition stress of the Cross model was rescaled to
+$\tau^*_\nu = \tau^*/\rho(\SI{503}{K}) = \SI{33.33}{m^2/s^2}$. This keeps $\tau^* = \SI{25}{kPa}$ in the flowing
+melt.
+
+\begin{table}[H]
+\centering
+\caption{Melt density at atmospheric pressure used in S3 (linear between rows).}
+\label{tab:s3-rho}
+\begin{tabular}{@{}l*{11}{r}@{}}
+\toprule
+$T$ [K] & 300 & 350 & 380 & 400 & 408 & 418 & 430 & 460 & 490 & 520 & 550 \\
+$\rho$ [\si{kg/m^3}] & 903 & 888 & 879 & 873 & 871 & 797 & 790 & 773 & 757 & 742 & 727 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With a temperature-dependent density, \cref{eq:alpha} gains a source:
+\begin{equation}
+  -\frac{\alpha}{\rho_1}\Dt{\rho_1} = -\frac{\alpha}{\rho_1}\frac{\dd\rho_1}{\dd T}\Dt{T} .
+\end{equation}
+Melt that cools contracts. The gate supplies a fixed volumetric flow of hot melt, so the cavity holds a fixed
+\emph{mass} at each instant. The melt volume falls short of $Qt$ by the contraction of everything that has
+cooled:
+\begin{equation}
+  Qt - \int\alpha\,\dd V = \int\alpha\left(\frac{\rho(T)}{\rho_\text{in}} - 1\right)\dd V .
+  \label{eq:s3-deficit}
+\end{equation}
+
+\subsection{Results}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fill-S3.png}
+  \caption{S3. Left: gate over-pressure against S1 and S2. Middle: melt volume and melt mass against the
+  injected volume and mass. Right: melt density across the back plate at \SI{0.45}{s} (cell layers; dashed:
+  inlet density).}
+  \label{fig:s3}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Mass is conserved.} The melt mass, computed from the written fields as
+        $\int\alpha\rho(T)\,\dd V$, follows $\rho_\text{in}Qt$ to \SI{0.09}{\percent} at \SI{0.45}{s}. It is within
+        \SI{0.6}{\percent} during the first \SI{0.05}{s}, while the gate region starts up (\cref{fig:s3}, middle).
+  \item \textbf{The volume falls behind.} The melt volume falls steadily behind $Qt$, to
+        \SI{114}{mm^3} (\SI{2.2}{\percent}) short at \SI{0.45}{s}. The right-hand side of \cref{eq:s3-deficit},
+        evaluated from the temperature field, gives \SI{109}{mm^3}. The \SI{5}{mm^3} difference is the initial
+        start-up deficit.
+  \item \textbf{Where the contraction is.} It lies in the cooled skin. Next to the back wall the cells are at
+        412--\SI{423}{K}, and their average density is 794--\SI{840}{kg/m^3}. At $r = \SI{12}{mm}$ the first
+        cell has crossed the crystallisation step. The core stays at the inlet density (\cref{fig:s3}, right).
+        Only \SI{184}{mm^3} of melt is below \SI{413}{K}.
+  \item \textbf{Fill pattern.} It is the same as in S2. Each region fills \SI{3}{ms} later on average, and at
+        most one write interval later. At \SI{0.45}{s} the unfilled volume is \SI{608}{mm^3}: S2's
+        \SI{497}{mm^3} plus the \SI{114}{mm^3} of contraction. Melt first reaches a vent at \SI{0.447}{s},
+        \SI{8}{ms} after S2.
+  \item \textbf{Gate pressure.} It is 1.4--\SI{3.7}{\percent} above S2 throughout, \SI{30.6}{bar} at
+        \SI{0.45}{s}. In the cooled skin the density, and with it the effective transition stress
+        $\rho\tau^*_\nu$, rises by up to \SI{20}{\percent}. The skin therefore thins less under shear and is
+        stiffer. In addition the contraction has to be refilled along the flow path.
+\end{itemize}
+
+S3 shows that, for a fill of this length, thermal contraction matters little to the flow: about two percent
+of volume, a few percent of pressure. Its real importance is after filling. The \SI{17}{\percent} contraction of
+the whole part from melt to room temperature is what packing must partly make up (\cref{ch:packing}) and what
+drives warpage (\cref{ch:warpage}).

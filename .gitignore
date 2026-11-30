@@ -1,0 +1,13 @@
+build/
+cache/
+scripts/__pycache__/
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+cost/

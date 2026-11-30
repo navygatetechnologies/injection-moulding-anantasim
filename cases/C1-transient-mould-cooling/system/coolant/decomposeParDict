@@ -1,0 +1,21 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      decomposeParDict;
+}
+
+numberOfSubdomains  8;
+
+method              scotch;
+
+constraints
+{
+    faces
+    {
+        type    preserveFaceZones;
+        zones   (coolant_to_mould);
+        enabled true;
+    }
+}

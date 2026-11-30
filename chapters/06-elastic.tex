@@ -1,0 +1,124 @@
+\chapter{Viscoelastic melt}
+\label{ch:elastic}
+
+\section{Purpose}
+
+A polymer melt is viscoelastic: it remembers its deformation for a relaxation time $\lambda$ and develops normal
+stresses in shear. S5 repeats the isothermal fill (S1) with the only viscoelastic model that ESI OpenFOAM v2412 offers
+for a compressible two-phase case, the single-mode Maxwell model. It asks two questions:
+\begin{itemize}
+  \item what elasticity does to the filling pressure and pattern;
+  \item what limits the model.
+\end{itemize}
+
+\section{Model}
+
+The melt's extra stress is split into a Newtonian solvent part and a polymer part,
+$\tens{\tau} = 2\eta_s\tens{D} + \tens{\tau}_p$. The polymer part obeys the upper-convected Maxwell equation
+\begin{equation}
+  \tens{\tau}_p + \lambda\,\overset{\nabla}{\tens{\tau}}_p = 2\eta_p\tens{D},\qquad
+  \overset{\nabla}{\tens{\tau}}_p = \Dt{\tens{\tau}_p} - (\nabla\vect{U})^\mathsf{T}\cdot\tens{\tau}_p
+  - \tens{\tau}_p\cdot\nabla\vect{U},
+  \label{eq:ucm}
+\end{equation}
+which together with the solvent is the Oldroyd-B fluid~\citep{bird1987dynamics}. OpenFOAM solves a transport equation
+for $\vect{\sigma} = -\tens{\tau}_p/\rho$. The minus sign follows the Reynolds-stress convention. It was confirmed
+from the results: next to the back wall, where the outward flow has $\partial u_r/\partial z > 0$, the computed
+$\rho\sigma_{rz}$ is negative.
+
+\begin{itemize}
+  \item \textbf{Steady simple shear.} The model has a constant viscosity $\eta_s + \eta_p$, so it does not shear-thin.
+        Its first normal-stress difference is $N_1 = \tau_{11} - \tau_{22} = 2\eta_p\lambda\dot\gamma^2$. The ratio
+        $N_1/\tau_{12} = 2\lambda\dot\gamma = 2\,\mathrm{Wi}$ measures elasticity.
+  \item \textbf{Extension.} In extension the polymer stress grows without bound once $\lambda\dot\varepsilon > 1/2$.
+\end{itemize}
+
+\paragraph{Parameters.} The melt has the same zero-shear viscosity as S1 at \SI{503}{K}, \SI{1000}{Pa.s}, split as
+$\eta_s = \SI{100}{Pa.s}$ and $\eta_p = \SI{900}{Pa.s}$ ($\nu_M = \eta_p/\rho = \SI{1}{m^2/s}$). The Cross model of
+\cref{ch:materials} implies a relaxation time $\eta_0/\tau^* = \SI{0.04}{s}$. Two values were run:
+\begin{itemize}
+  \item $\lambda = \SI{0.01}{s}$, which diverged;
+  \item $\lambda = \SI{0.002}{s}$, which completed.
+\end{itemize}
+Air keeps the Stokes (Newtonian) model. The mould and the melt are at \SI{503}{K}, as in S1.
+
+\paragraph{Stabilisation.} In cells with no melt, the stress equation has no physical content and its solution is
+ill-conditioned. A phase-limit stabilisation source relaxes $\vect{\sigma}$ to zero, at the model's own rate $1/\lambda$,
+wherever the melt fraction is below \num{e-3}. This is the same treatment as OpenFOAM's own Maxwell tutorial. Without
+it, the first time step fails.
+
+\section{Results}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{elastic-S5.png}
+  \caption{S5, $\lambda = \SI{2}{ms}$.
+  Left: gate over-pressure against S1 and against the Hele-Shaw estimate, both for a Newtonian
+  \SI{1000}{Pa.s} melt (dashed) and for the Cross melt (dotted).
+  Right: polymer shear stress and first normal-stress difference in the first cell (\SI{0.15}{mm}) above the back
+  wall at \SI{0.45}{s}, against the fully developed Oldroyd-B slit values at the same depth.}
+  \label{fig:s5}
+\end{figure}
+
+\subsection{Filling pressure}
+
+The gate pressure reaches \SI{59.3}{bar} at \SI{0.45}{s}, 4.5 times S1's \SI{13.2}{bar}. Almost all of the difference
+is the missing shear thinning: the Newtonian \SI{1000}{Pa.s} Hele-Shaw estimate is \SI{50.9}{bar}. S5 is
+\SI{16}{\percent} above it, about the same margin as S1 above its own Cross estimate (\SI{21}{\percent}). The
+estimates leave out the same turns, entries and fountain flow in both cases. Elasticity at these Weissenberg numbers
+therefore adds little to the pressure drop of a slow, thin-wall fill.
+
+\subsection{Wall stresses}
+
+In the first cell above the back wall, the plate flow is a slow radial slit flow. Its wall shear rate is
+$\dot\gamma_w = 6q/h^2$ with $q = Q/W(r)$, and $\dot\gamma$ at the cell centre is $0.8\dot\gamma_w$. The Weissenberg
+number there is 0.26--0.43.
+\begin{itemize}
+  \item \textbf{Shear stress.} The simulated polymer shear stress matches $\eta_p\dot\gamma$ within
+        \SI{3}{\percent} at $r = \SI{16}{mm}$ and \SI{5}{\percent} at \SI{20}{mm}.
+  \item \textbf{First normal-stress difference.} $N_1 = \tau_{rr} - \tau_{zz}$ matches $2\eta_p\lambda\dot\gamma^2$
+        within \SI{2}{\percent} at \SI{16}{mm} and \SI{13}{\percent} at \SI{20}{mm} (\cref{fig:s5}, right).
+  \item \textbf{Near the hub.} Inside $r \approx \SI{13}{mm}$ both stresses exceed the fully developed values, by up to
+        a factor of two at \SI{8}{mm}. Here the flow is still developing after the turn from the hub, and it passes the
+        blade roots.
+\end{itemize}
+At $r = \SI{16}{mm}$, $N_1/\tau = 0.6$. The elastic normal stress is a real but secondary contribution.
+
+\subsection{Fill pattern}
+
+The fill pattern is the same as in S1: each cell fills on average \SI{0.5}{ms} later, with a mean absolute
+difference of \SI{3}{ms}. Melt reaches the vents within \SI{1}{ms} of S1, and the unfilled volume at \SI{0.45}{s} is
+\SI{563}{mm^3}, against \SI{573}{mm^3}. In a cavity filled this slowly, the front shape is set by the geometry and
+the pressure field, not by the constitutive law.
+
+\subsection{The run at $\lambda = \SI{0.01}{s}$}
+
+With the five-times-longer relaxation time the gate pressure grew by a factor of about 1.8 every \SI{0.01}{s}. The
+solution diverged at \SI{0.066}{s}, while the melt still filled only the hub.
+\begin{itemize}
+  \item \textbf{Where the stress grew.} The stress was largest, \SI{210}{bar} at \SI{0.05}{s}, in the cells directly
+        under the gate ring, at $r = 2$--\SI{6}{mm} and $z = 9.4$--\SI{9.9}{mm}. There the uniform inflow meets the
+        no-slip hub walls, a corner where the shear rate is limited only by the cell size: about
+        $U/\Delta = \SI{0.116}{m/s}/\SI{0.15}{mm} \approx \SI{800}{s^{-1}}$.
+  \item \textbf{Weissenberg number.} The local Weissenberg number was about 8 at $\lambda = \SI{0.01}{s}$, against
+        about 1.5 at \SI{0.002}{s}.
+  \item \textbf{The stress was large but admissible.} The polymer stress trace stayed positive, with no loss of
+        positive-definiteness. It simply grew at the singular corner faster than it relaxed, and the coupled
+        solution diverged. This is the high-Weissenberg-number problem of viscoelastic computation. ESI v2412 has no
+        log-conformation or similar reformulation to cure it.
+\end{itemize}
+The relaxation time a polypropylene melt actually has, of order \SI{0.04}{s}, is therefore out of reach for this
+model in this geometry.
+
+\section{Limits}
+
+\begin{itemize}
+  \item \textbf{No shear thinning.} A Maxwell melt has a constant viscosity. The per-phase elastic model and the
+        mixture-level shear-thinning model cannot be combined in compressibleInterFoam, so a melt cannot be both
+        elastic and shear-thinning.
+  \item \textbf{One mode.} A single mode cannot represent a real melt's spectrum of relaxation times.
+  \item \textbf{Unbounded extension.} The extensional stress is unbounded beyond $\lambda\dot\varepsilon = 1/2$.
+        Giesekus and Phan-Thien--Tanner models bound it, but they are not in ESI v2412 (\cref{ch:gaps}).
+  \item \textbf{Short relaxation time.} Only short relaxation times can be run, because the stress grows at the
+        gate corner.
+\end{itemize}

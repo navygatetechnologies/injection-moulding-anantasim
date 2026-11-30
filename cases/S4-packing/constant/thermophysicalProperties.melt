@@ -1,0 +1,47 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    constant;
+    object      thermophysicalProperties;
+}
+
+thermoType
+{
+    type heRhoThermo;
+    mixture pureMixture;
+    thermo hPolynomial;
+    transport polynomial;
+    specie specie;
+    energy sensibleEnthalpy;
+    equationOfState rPolynomial;
+}
+
+mixture
+{
+
+    thermodynamics
+    {
+        Hf              0.0;
+        Sf              0.0;
+        CpCoeffs<8>     (2100 0 0 0 0 0 0 0);
+    }
+    transport
+    {
+        muCoeffs<8>     (89292.06 -334.7496 0.316378 0 0 0 0 0);
+        kappaCoeffs<8>  (0.18 0 0 0 0 0 0 0);
+    }
+    specie
+    {
+        molWeight 42.08;
+    }
+    energy
+    {
+
+    }
+    equationOfState
+    {
+        C (0.0008160123 1.166126e-06 -2.895557e-10 -1.126231e-12 4.891843e-15);
+    }
+}

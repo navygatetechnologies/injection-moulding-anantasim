@@ -1,0 +1,124 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    system;
+    object      fvSolution;
+}
+
+solvers
+{
+    U
+    {
+        solver smoothSolver;
+        tolerance 1e-06;
+        relTol 0.0;
+        smoother symGaussSeidel;
+    }
+    UFinal
+    {
+        solver smoothSolver;
+        tolerance 1e-06;
+        relTol 0.01;
+        smoother symGaussSeidel;
+    }
+    T
+    {
+        solver smoothSolver;
+        tolerance 1e-06;
+        relTol 0.0;
+        smoother symGaussSeidel;
+    }
+    TFinal
+    {
+        solver smoothSolver;
+        tolerance 1e-06;
+        relTol 0.01;
+        smoother symGaussSeidel;
+    }
+    rho
+    {
+        solver diagonal;
+
+    }
+    rhoFinal
+    {
+        solver diagonal;
+
+    }
+    "alpha.*"
+    {
+        nAlphaCorr 1;
+        nAlphaSubCycles 2;
+        cAlpha 1.0;
+        icAlpha 0.0;
+        scAlpha 0.0;
+        MULESCorr 0;
+        nLimiterIter 5;
+        alphaApplyPrevCorr no;
+        solver smoothSolver;
+        tolerance 1e-08;
+        relTol 0.0;
+        smoother symGaussSeidel;
+    }
+    p_rgh
+    {
+        solver PCG;
+        tolerance 1e-06;
+        relTol 0.01;
+        preconditioner
+        {
+            preconditioner GAMG;
+            smoother DICGaussSeidel;
+            nVcycles 2;
+            nPreSweeps 2;
+        }
+        minIter 20;
+    }
+    p_rghFinal
+    {
+        solver PCG;
+        tolerance 1e-06;
+        relTol 0.01;
+        preconditioner
+        {
+            preconditioner GAMG;
+            smoother DICGaussSeidel;
+            nVcycles 2;
+            nPreSweeps 2;
+        }
+        minIter 20;
+    }
+    sigma.melt
+    {
+        solver smoothSolver;
+        tolerance 1e-06;
+        relTol 0.0;
+        smoother symGaussSeidel;
+    }
+    sigma.meltFinal
+    {
+        solver smoothSolver;
+        tolerance 1e-06;
+        relTol 0.0;
+        smoother symGaussSeidel;
+    }
+}
+PIMPLE
+{
+    momentumPredictor 0;
+    transonic 0;
+    nCorrectors 2;
+    nOuterCorrectors 1;
+}
+
+relaxationFactors
+{
+    equations
+    {
+    }
+    fields
+    {
+    }
+}

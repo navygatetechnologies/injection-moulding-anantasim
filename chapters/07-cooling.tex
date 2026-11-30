@@ -1,0 +1,223 @@
+\chapter{Mould cooling}
+\label{ch:cooling}
+
+\section{Purpose}
+
+After packing, the part stays in the closed mould until it is stiff enough to be ejected without
+deforming. The cooling time is usually the longest stage of the cycle. The C runs model the heat flow from
+the part, through the steel mould and into the water in the cooling channels, and answer three questions:
+\begin{itemize}
+  \item how long the part takes to reach the ejection temperature everywhere;
+  \item which part of the part governs that time;
+  \item what temperature field the part has at ejection. This is the input to the warpage analysis
+        (\cref{ch:warpage}).
+\end{itemize}
+
+\section{Model}
+
+\paragraph{Solids.} The part and the mould are conducting solids with constant properties:
+\begin{equation}
+  \rho c_p \frac{\partial T}{\partial t} = \nabla\cdot(\kappa\nabla T).
+  \label{eq:conduction}
+\end{equation}
+
+\paragraph{Coolant.} The water flows turbulently through the channels. Its energy equation is
+\begin{equation}
+  \frac{\partial (\rho h)}{\partial t} + \nabla\cdot(\rho\vect{U}h) = \nabla\cdot\left[\left(\frac{\kappa}{c_p}
+  + \frac{\rho\nu_t}{\mathrm{Pr}_t}\right)\nabla h\right],
+  \qquad h = c_p\,(T - T_\mathrm{std}),
+  \label{eq:coolant-energy}
+\end{equation}
+with the eddy viscosity $\nu_t$ from the $k$--$\omega$ SST model and $\mathrm{Pr}_t = 0.85$. Near the channel
+walls, wall functions supply the turbulent heat flux.
+
+\paragraph{Interfaces.} Temperature and normal heat flux are continuous across the part--mould and
+mould--coolant interfaces:
+\begin{equation}
+  T_1 = T_2,\qquad \kappa_1\left.\frac{\partial T}{\partial n}\right|_1 = \kappa_2\left.\frac{\partial T}{\partial n}\right|_2,
+\end{equation}
+with the effective (laminar plus turbulent) conductivity on the coolant side. There is no contact resistance
+between the part and the mould. In reality the part shrinks away from the cavity walls as it cools, opening
+an air gap; this is not modelled (\cref{ch:gaps}).
+
+\paragraph{Frozen coolant flow.} The water passes through a \SI{70}{mm} channel in \SI{0.06}{s}, about five
+hundred times faster than the part cools. The velocity field therefore does not change during cooling, and
+its temperature dependence is negligible: the water warms by less than \SI{0.1}{K}. The flow is solved once
+to steady state (C0). C1 then solves only the energy equations, with C0's velocity, turbulence and face mass
+flux held fixed.
+
+\section{Set-up}
+
+The mesh is the three-region mesh of \cref{sec:cooling-mesh}. \Cref{tab:cooling-props} gives the material
+data. All properties are constant.
+
+\begin{table}[H]
+\centering
+\caption{Material data of the cooling runs.}
+\label{tab:cooling-props}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Region & $\rho$ [\si{kg/m^3}] & $c_p$ [\si{J/(kg.K)}] & $\kappa$ [\si{W/(m.K)}] & Other \\
+\midrule
+part (PP)      & 900  & 2100 & 0.18 & $\alpha = \SI{9.5e-8}{m^2/s}$ \\
+mould (steel)  & 7800 & 500  & 30   & $\alpha = \SI{7.7e-6}{m^2/s}$ \\
+coolant (water)& 998  & 4181 & 0.606 & $\mu = \SI{9.59e-4}{Pa.s}$, $\mathrm{Pr} = 6.62$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{C0: coolant flow.} Steady, incompressible-density RANS flow is solved in the channels.
+\begin{itemize}
+  \item \textbf{Inlet.} Uniform velocity \SI{1.2}{m/s} at $x = \SI{-35}{mm}$ in all four channels, water at
+        \SI{318}{K}. That is a channel Reynolds number of \num{9990} and a total mass flow of \SI{0.241}{kg/s}.
+  \item \textbf{Outlet.} Fixed pressure at $x = \SI{+35}{mm}$.
+  \item \textbf{Solution.} 1000 iterations, after which the flow residuals are below \num{1e-7}.
+\end{itemize}
+
+\paragraph{C1: cooling transient.} C1 starts at the end of packing, with the part full of melt.
+\begin{itemize}
+  \item \textbf{Initial temperatures.} The part is uniformly at the melt temperature \SI{503}{K}, the mould at
+        \SI{323}{K} and the water at \SI{318}{K}.
+  \item \textbf{Frozen flow.} The water's velocity, turbulence and face mass flux are taken from C0 and held
+        fixed.
+  \item \textbf{Mould outer faces.} Natural convection to the room, $h = \SI{10}{W/(m^2.K)}$ to \SI{298}{K}.
+  \item \textbf{Part \texttt{walls} patch.} Adiabatic (\cref{sec:cooling-mesh}).
+  \item \textbf{Time stepping.} Implicit Euler with a time step of \SI{0.05}{s}, to \SI{45}{s}: \SI{30}{s} as
+        planned, then continued to \SI{45}{s} because the hub had not yet cooled to the ejection temperature.
+\end{itemize}
+\paragraph{Numerics.} Three findings set the numerics of C1.
+\begin{itemize}
+  \item \textbf{The frozen flux must be the converged one.} If the coolant's face mass flux is rebuilt from the
+        cell velocities of C0, it is not divergence-free. The conservative energy equation~\eqref{eq:coolant-energy}
+        then accumulates enthalpy in every cell with a net inflow. In a first attempt, the water reached
+        \SI{2.3e5}{K} within \SI{1}{s}. C1 therefore uses C0's converged face flux itself.
+  \item \textbf{The non-orthogonal correction is limited in the solids.} At a time step of \SI{0.05}{s}, the
+        diffusion number in the \SI{0.25}{mm} mould cells is about 900, so the time term no longer damps the
+        explicit non-orthogonal correction of the Laplacian. In one sliver mould cell at a blade tip (a ninth of
+        a normal cell, at the most skewed faces of \cref{tab:cooling-mesh}), that correction grew. The cell rose
+        \SI{37}{K} in \SI{1}{s} while its neighbours rose \SI{2}{K}, and the solids failed with negative
+        temperatures at \SI{7}{s}. Limiting the correction to one third of the orthogonal part, as in the cavity
+        runs (\cref{sec:nonorth}), removed the growth: restarted from \SI{5}{s}, the same cell then tracked its
+        neighbours within \SI{0.3}{K}.
+  \item \textbf{Coupling.} Implicit (monolithic) coupling of the regions was not used. It requires each interface
+        patch to stay on a single processor, which a parallel run of this mesh cannot satisfy.
+\end{itemize}
+
+Using a uniform initial temperature ignores the cooling during filling and packing. The frozen skin of S2/S4 is
+under one cell thick (\cref{ch:filling}), so it is a small effect on the cooling time.
+
+\paragraph{Ejection criterion.} The part is taken to be ejectable when its hottest point is below
+$T_\mathrm{ej} = \SI{366}{K}$ (\SI{93}{\celsius}). This is a representative ejection temperature for PP,
+below its heat-deflection range.
+
+\section{Results}
+
+\subsection{Coolant flow (C0)}
+
+\begin{itemize}
+  \item \textbf{Pressure drop.} The pressure drop over the \SI{70}{mm} channels is \SI{224}{Pa}. The Blasius
+        friction factor for $\mathrm{Re} = \num{9990}$, $f = 0.0316$, gives $f (L/D)\rho U^2/2 = \SI{199}{Pa}$.
+        The \SI{13}{\percent} excess is the developing flow behind the uniform inlet, which a fully developed
+        correlation leaves out.
+  \item \textbf{Heat-transfer coefficient.} In C1 the mean coefficient between the channel wall and the water
+        is \SI{5300}{W/(m^2.K)} at every time from \SI{5}{s} to \SI{30}{s}. It is evaluated as the heat carried
+        away divided by the wetted area $4\pi DL$ and by the difference between the steel temperature in the first
+        cell (\SI{0.21}{mm} from the wall) and the mean water temperature.
+  \item \textbf{Comparison.} Dittus--Boelter gives \SI{5870}{W/(m^2.K)} and Gnielinski \SI{5890}{W/(m^2.K)}.
+        After correcting the \SI{0.12}{K} drop across the steel between the cell centre and the wall, the
+        simulated value is \SI{7}{\percent} below them. That is within the usual accuracy of a thermal wall
+        function.
+\end{itemize}
+
+\subsection{Cooling of the part}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{cool-C1-history.png}
+  \caption{C1. Left: the hottest and the mean temperature of the part, and the mean temperature of the steel
+  core pin in the bore. The dashed line is the centre of a \SI{1.5}{mm} wall with its faces at \SI{323}{K}; the
+  dotted line is the 1D radial model of the hub ring described below. Right: energy given up by the part, the
+  mould and the water since $t = 0$, against the energy carried out by the water and lost from the outer faces
+  of the mould, and the heat through the channel walls (dashed green).}
+  \label{fig:c1-history}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Thin walls.} The back plate and the blades are \SI{1.5}{mm} thick. Their centre planes fall below
+        \SI{366}{K} after 4 to \SI{6}{s}, close to the slab solution with the faces at the mould temperature
+        (\SI{4.0}{s}). The mean temperature of the part follows: it is \SI{367}{K} at \SI{5}{s}.
+  \item \textbf{The hub governs.} The hub is a ring \SI{4}{mm} thick between the bore ($r = \SI{2}{mm}$) and
+        its rim ($r = \SI{6}{mm}$). Its centre is the last part of the part to cool. The hottest point
+        sits at $r = \SI{3.9}{mm}$, mid-height of the hub ($z = \SI{4.9}{mm}$), from \SI{10}{s} until
+        ejection (\cref{fig:c1-eject}).
+  \item \textbf{Ejection time.} The hottest point falls below \SI{366}{K} at \SI{34.6}{s}. At that time the
+        part's mean temperature is \SI{325}{K}.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{cool-C1-eject-map.png}
+  \caption{C1: time at which each point of the part falls below the ejection temperature. Left: the latest time
+  through the thickness, seen from above. Right: a section through the hub. The hub ring between the bore and
+  the blade roots is the last region to cool.}
+  \label{fig:c1-eject}
+\end{figure}
+
+\subsection{Hand check: the hub ring}
+
+\begin{itemize}
+  \item \textbf{Slab with cold walls.} A \SI{4}{mm} slab with both faces held at \SI{323}{K} reaches
+        \SI{366}{K} at its centre after
+        \begin{equation}
+          t_c = \frac{s^2}{\pi^2\alpha}\ln\!\left(\frac{4}{\pi}\,\frac{T_m - T_w}{T_e - T_w}\right) = \SI{28.5}{s}.
+        \end{equation}
+        This is \SI{18}{\percent} shorter than C1.
+  \item \textbf{The steel next to the hub warms.} The core pin in the bore is a steel cylinder \SI{4}{mm} in
+        diameter, 17 to \SI{20}{mm} from the nearest channel. It rises to \SI{349}{K} within \SI{2}{s} and is still at
+        \SI{326}{K} at \SI{35}{s} (\cref{fig:c1-history}). The steel round the hub rim reaches \SI{344}{K}.
+  \item \textbf{Radial model.} Solving the 1D radial conduction equation across the ring ($r = 2$ to
+        \SI{6}{mm}) with its two faces following the steel temperatures that C1 computed at the bore and at the
+        rim gives \SI{366}{K} at \SI{32.9}{s}, with the hottest point at $r = \SI{3.75}{mm}$. C1 is
+        \SI{5}{\percent} later. The remaining difference is the extra polymer where the hub joins the back plate
+        and the eight blade roots, which the 1D model leaves out, and the adiabatic blade-root patch
+        (\cref{sec:cooling-mesh}).
+  \item \textbf{What the core pin costs.} With the bore at \SI{323}{K} the same radial model gives
+        \SI{29.4}{s}, so the poorly cooled core pin adds about \SI{4}{s} to the cycle. A cooled core pin (a
+        bubbler or a baffle in the bore) is the usual remedy.
+\end{itemize}
+
+\subsection{Energy balance}
+
+Heat given up by the regions since $t = 0$, against heat carried out:
+\begin{itemize}
+  \item \textbf{Released.} By \SI{35}{s} the part has given up \SI{1956}{J} (\SI{96}{\percent} of its excess
+        enthalpy above \SI{318}{K}). The mould has given up \SI{1600}{J}: its \SI{5}{K} start above the water
+        temperature is cooled away in the same time.
+  \item \textbf{Carried out.} The water carries out $\int\dot m c_p (T_{\mathrm{out}} - T_{\mathrm{in}})\,dt =
+        \SI{3396}{J}$, using the mass-flow-weighted outlet temperature. The outer faces of the mould lose an
+        estimated \SI{177}{J} to the room.
+  \item \textbf{Balance.} From \SI{5}{s} onwards the two sides agree within \SI{1.5}{\percent}, and within
+        \SI{0.5}{\percent} from \SI{10}{s} (\cref{fig:c1-history}, right). In the first second the outlet
+        temperature, written once per second, is too coarse to follow the fast rise.
+  \item \textbf{Channel walls.} The heat flux through the channel walls, integrated over the wetted surface,
+        is \SI{143.3}{W} at \SI{1}{s}, \SI{120.3}{W} at \SI{10}{s} and \SI{40.1}{W} at \SI{45}{s}. The water's heat
+        pickup $\dot m c_p (T_{\mathrm{out}} - T_{\mathrm{in}})$ is \SI{143.7}{W}, \SI{120.7}{W} and \SI{40.2}{W} at the
+        same times. The two agree within \SI{0.3}{\percent} at every time, so the frozen coolant conserves energy.
+  \item \textbf{Water temperature.} The water warms by at most \SI{0.14}{K}, so its properties are constant and
+        the frozen-flow assumption holds.
+\end{itemize}
+
+\section{Limits}
+
+\begin{itemize}
+  \item \textbf{Single cycle from a uniform mould.} The mould starts at a uniform \SI{323}{K}. In production
+        the mould reaches a periodic state over many cycles, in which the core pin starts each cycle warmer than
+        here, so the cooling time found here is a lower bound for an uncooled core pin.
+  \item \textbf{Perfect contact.} There is no contact resistance and no air gap. As the part shrinks onto the
+        core pin it presses against it, while it pulls away from the outer cavity walls. A gap on those walls would
+        slow the cooling of the outer surfaces.
+  \item \textbf{No packing history.} The part starts uniformly at the melt temperature, ignoring the cooling
+        already done during filling and packing (about \SI{1.5}{s} in S2 and S4).
+  \item \textbf{No latent heat.} The crystallisation heat of PP (of order \SI{100}{kJ/kg}) is not modelled. It
+        would lengthen the cooling time noticeably (\cref{ch:gaps}).
+\end{itemize}

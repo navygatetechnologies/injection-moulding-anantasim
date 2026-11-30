@@ -1,0 +1,86 @@
+\chapter{Gaps and limits}
+\label{ch:gaps}
+
+This chapter collects every physical effect of injection moulding that the analysis chain cannot represent, or
+represents only approximately. It says why each one is missing, what that does to the results, and what was used
+instead. It is updated as each stage is completed.
+
+\section{Not available in OpenFOAM v2412}
+
+\begin{description}
+  \item[Tait pvT equation of state.] Commercial moulding codes describe the specific volume with the two-domain
+  Tait equation: a melt branch, a solid branch and a pressure-dependent transition~\citep{osswald2008injection}.
+  OpenFOAM v2412 has no Tait model. The closest substitutes are:
+  \begin{itemize}
+    \item a density table in temperature only (\texttt{icoTabulated}, S3), which captures shrinkage on cooling
+          but not compressibility;
+    \item a fitted polynomial in pressure and temperature (\texttt{rPolynomial}, S4), which captures both within
+          its fitting range but not the crystallisation step.
+  \end{itemize}
+
+  \item[Giesekus and Phan-Thien--Tanner viscoelastic models.] These are the models normally used for polymer
+  melts~\citep{giesekus1982,phanthien1977}. They are present in the OpenFOAM Foundation release and in
+  foam-extend, but not in ESI v2412. ESI v2412 offers only the single-mode Maxwell model (S5), whose shear
+  viscosity is constant and whose extensional stress is unbounded.
+
+  \item[Stabilised viscoelastic formulations.] ESI v2412 has no log-conformation (or similar) formulation of the
+  stress equation, so the stress growth at a singular corner limits the relaxation time that can be run. In S5,
+  \SI{0.01}{s} diverged at the gate and \SI{0.002}{s} ran, against about \SI{0.04}{s} for a real melt.
+
+  \item[Fibre orientation.] Short-fibre-filled grades need the Folgar--Tucker orientation equation with a
+  closure~\citep{folgar1984}. No released OpenFOAM line has it, and the published research solvers are on old
+  versions.
+
+  \item[Crystallisation kinetics.] A semi-crystalline melt releases latent heat and changes density as it
+  crystallises, at a rate that depends on the cooling rate. Here the latent heat is not modelled, and the density
+  step is placed at a fixed temperature.
+
+  \item[Coupled fill--pack--cool--warp in one solver.] Each stage here is a separate run with its own solver.
+  Results are passed between runs as initial or boundary data, not solved together.
+\end{description}
+
+\section{Limits of the compiled model combinations}
+
+\begin{description}
+  \item[No tabulated viscosity with a compressible melt.] OpenFOAM v2412 compiles no combination of tabulated
+  transport with a pressure-dependent liquid equation of state (\texttt{rPolynomial}, \texttt{perfectFluid}).
+  The packing run therefore uses a polynomial viscosity fitted to the hot melt range (\cref{ch:packing}).
+  \item[Maxwell is per phase, generalized Newtonian is for the mixture.] In compressibleInterFoam the
+  viscoelastic model can only be set on the melt phase, and the shear-thinning model only on the mixture. A melt
+  cannot be both elastic and shear-thinning.
+  \item[Implicit region coupling only on one processor.] Monolithic (implicit) coupling of the regions in
+  chtMultiRegionFoam requires each interface patch to lie whole on a single processor, on both sides. A parallel
+  run of the cooling mesh cannot satisfy this, so C1 couples the regions explicitly, one region after another in
+  each time step. At large time steps that explicit coupling then needs the limited non-orthogonal correction
+  in the solids (\cref{ch:cooling}).
+  \item[solidificationMeltingSource does not fit a melt and air case.] This source term models freezing with a
+  single melting temperature. With the energy taken from the thermo package it is rejected, because the
+  two-phase mixture has no single energy field. It also acts on the air cells. Freezing during filling is
+  therefore represented by the viscosity cap (S2), or by a phase change in a separate solver (F1).
+  \item[Lee freezing releases the wrong latent heat.] In icoReactingMultiphaseInterFoam the Lee model transfers
+  mass from a phase at the rate
+  $\dot m = |C|\,\alpha\rho\,|T - T_a|/T_a$. A positive $C$ acts above $T_a$ (melting), a negative $C$ below it
+  (freezing). The latent heat enters the energy equation as $L(S_p T + S_u)$, a form linearised in $T$ that
+  should equal $L\dot m$. For $C < 0$, OpenFOAM v2412 gives $S_p$ the wrong sign, so the heat released is
+  $|C|\alpha\rho\,(1 + T/T_a)L$ instead of $|C|\alpha\rho\,(T_a - T)/T_a\,L$. A closed adiabatic cell shows it:
+  \begin{itemize}
+    \item melt at \SI{390}{K}, $T_a = \SI{400}{K}$, $L = \SI{100}{kJ/kg}$ and $c_p = \SI{2100}{J/(kg.K)}$
+          should freeze a fraction $c_p(T_a - T_0)/L = 0.21$ and end at \SI{400}{K};
+    \item it froze 0.0015 and overheated to \SI{402}{K}, about 170 times the latent heat per kilogram frozen;
+    \item the mirror case, melting with $C > 0$ from \SI{410}{K}, gave 0.212 and \SI{400.001}{K}, as exact.
+  \end{itemize}
+  Freezing is therefore run with the same formation enthalpy in both phases, i.e.\ with no latent heat
+  (\cref{ch:freezing}). The mass transfer itself is correct, as is the conduction: with no latent heat, a
+  three-phase column cooled from one wall matched the error-function solution within \SI{0.3}{K}.
+\end{description}
+
+\section{Modelling simplifications in this report}
+
+\begin{itemize}
+  \item \textbf{Representative material.} The material is representative PP-like, not a measured grade.
+  \item \textbf{Pressure dependence of viscosity.} The $D_3$ term of Cross-WLF is left out.
+  \item \textbf{Frozen skin.} The skin is thinner than one cell during filling (\cref{sec:fill-results}). It
+        acts through the viscosity of the wall cells, not as a resolved solid layer.
+  \item \textbf{Fill length.} The fill runs stop at \SI{90}{\percent} so as to stay before melt reaches the vents
+        in quantity.
+\end{itemize}

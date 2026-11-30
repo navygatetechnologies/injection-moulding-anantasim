@@ -1,0 +1,56 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1    # run from this directory
+
+runApplication()
+{
+    APP_NAME="$1"
+    shift
+    LOG_FILE="log.$APP_NAME"
+    echo "Running $APP_NAME ($LOG_FILE)"
+    "$APP_NAME" "$@" > "$LOG_FILE" 2>&1
+    STATUS=$?
+    if [ $STATUS -ne 0 ]; then
+        echo "$APP_NAME failed with exit code $STATUS -- see $LOG_FILE" >&2
+        exit $STATUS
+    fi
+}
+
+runParallel()
+{
+    APP_NAME="$1"
+    NPROCS="$2"
+    LOG_FILE="log.$APP_NAME"
+    echo "Running $APP_NAME in parallel on $NPROCS process(es) ($LOG_FILE)"
+    mpirun --allow-run-as-root --oversubscribe -np "$NPROCS" "$APP_NAME" -parallel > "$LOG_FILE" 2>&1
+    STATUS=$?
+    if [ $STATUS -ne 0 ]; then
+        echo "$APP_NAME failed with exit code $STATUS -- see $LOG_FILE" >&2
+    fi
+    return $STATUS
+}
+
+runApplicationBestEffort()
+{
+    APP_NAME="$1"
+    shift
+    LOG_FILE="log.$APP_NAME"
+    echo "Running $APP_NAME ($LOG_FILE) [best effort]"
+    "$APP_NAME" "$@" > "$LOG_FILE" 2>&1
+    STATUS=$?
+    if [ $STATUS -ne 0 ]; then
+        echo "$APP_NAME failed with exit code $STATUS -- see $LOG_FILE" >&2
+    fi
+    return $STATUS
+}
+
+./Allrun.pre || exit 1
+
+runApplication decomposePar
+runParallel compressibleInterFoam 8
+SOLVER_STATUS=$?
+[ -f PREEMPTED ] && exit 0
+if [ "$SOLVER_STATUS" -ne 0 ]; then
+    runApplicationBestEffort reconstructPar
+    exit "$SOLVER_STATUS"
+fi
+runApplication reconstructPar

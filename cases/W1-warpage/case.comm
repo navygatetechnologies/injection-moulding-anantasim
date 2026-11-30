@@ -1,0 +1,444 @@
+DEBUT()
+
+mesh = LIRE_MAILLAGE(
+    UNITE=20,
+    FORMAT='MED',
+    )
+
+mesh = DEFI_GROUP(
+    reuse=mesh,
+    MAILLAGE=mesh,
+    CREA_GROUP_NO=(
+        _F(
+            NOM='sc_support',
+            UNION=('p1', 'p2', 'p3'),
+        ),
+    ),
+)
+
+_sc_parts = []
+for _i, _g in enumerate(mesh.getGroupsOfCells()):
+    _n = 'sc_c%d' % _i
+    mesh = DEFI_GROUP(reuse=mesh, MAILLAGE=mesh, CREA_GROUP_NO=_F(NOM=_n, GROUP_MA=_g))
+    _sc_parts.append(_n)
+mesh = DEFI_GROUP(reuse=mesh, MAILLAGE=mesh, CREA_GROUP_NO=_F(NOM='sc_all', UNION=tuple(_sc_parts)))
+
+if set(mesh.getNodes('sc_all')) - set(mesh.getNodes('sc_support')):
+    mesh = DEFI_GROUP(
+        reuse=mesh,
+        MAILLAGE=mesh,
+        CREA_GROUP_NO=(
+            _F(
+                NOM='sc_free',
+                DIFFE=('sc_all', 'sc_support'),
+            ),
+        ),
+    )
+
+mesh = DEFI_GROUP(
+    reuse=mesh,
+    MAILLAGE=mesh,
+    CREA_GROUP_NO=(
+        _F(
+            NOM='t_disp_bottom',
+            GROUP_MA='cad_2',
+        ),
+    ),
+)
+
+mesh = DEFI_GROUP(
+    reuse=mesh,
+    MAILLAGE=mesh,
+    CREA_GROUP_NO=(
+        _F(
+            NOM='t_disp_hubtop',
+            GROUP_MA='cad_54',
+        ),
+    ),
+)
+
+mesh = DEFI_GROUP(
+    reuse=mesh,
+    MAILLAGE=mesh,
+    CREA_GROUP_NO=(
+        _F(
+            NOM='t_disp_tip55',
+            GROUP_MA='cad_55',
+        ),
+    ),
+)
+
+mesh = DEFI_GROUP(
+    reuse=mesh,
+    MAILLAGE=mesh,
+    CREA_GROUP_NO=(
+        _F(
+            NOM='t_disp_tip58',
+            GROUP_MA='cad_58',
+        ),
+    ),
+)
+
+mesh = DEFI_GROUP(
+    reuse=mesh,
+    MAILLAGE=mesh,
+    CREA_GROUP_NO=(
+        _F(
+            NOM='t_stress_bottom',
+            GROUP_MA='cad_2',
+        ),
+    ),
+)
+
+mesh = DEFI_GROUP(
+    reuse=mesh,
+    MAILLAGE=mesh,
+    CREA_GROUP_NO=(
+        _F(
+            NOM='t_stress_hubtop',
+            GROUP_MA='cad_54',
+        ),
+    ),
+)
+
+model = AFFE_MODELE(
+    MAILLAGE=mesh,
+    AFFE = _F(
+        TOUT='OUI',
+        PHENOMENE='MECANIQUE',
+        MODELISATION='3D',
+    )
+)
+
+# PP
+mat1 = DEFI_MATERIAU(
+    ELAS = _F(
+        E=1300000000.0,
+        NU=0.4,
+        RHO=900.0,
+        ALPHA=0.00015,
+    )
+)
+
+# Temperature 'warp': the nearest CFD cell of coupling/warp.xyzt (cooling from the field to the reference temperature)
+import numpy as np
+from scipy.spatial import cKDTree
+cfd1_cloud = np.loadtxt('fort.89', comments='#', ndmin=2)
+if cfd1_cloud.shape[0] == 0 or cfd1_cloud.shape[1] < 4:
+    raise ValueError('Temperature warp: the staged CFD file has no x y z T rows')
+cfd1_tree = cKDTree(cfd1_cloud[:, 0:3])
+cfd1_T = cfd1_cloud[:, 3]
+cfd1_nodes = np.array(mesh.getCoordinates().getValues()).reshape(-1, 3)
+cfd1_far = float(cfd1_tree.query(cfd1_nodes)[0].max())
+cfd1_limit = 0.05 * float(np.linalg.norm(cfd1_nodes.max(axis=0) - cfd1_nodes.min(axis=0)))
+if cfd1_far > cfd1_limit:
+    raise ValueError("Temperature 'warp': the CFD temperature cells are up to %.3g m from the mesh nodes (limit %.3g m): check that the CFD region is this part and that both are in metres" % (cfd1_far, cfd1_limit))
+def cfd1_value(x, y, z):
+    _, i = cfd1_tree.query((x, y, z))
+    return float(2 * 25.0 - cfd1_T[i])
+cfd1_formula = FORMULE(
+    VALE='cfd1_value(X, Y, Z)',
+    cfd1_value=cfd1_value,
+    NOM_PARA=('X', 'Y', 'Z'),
+)
+cfd1_geom = CREA_CHAMP(
+    OPERATION='EXTR',
+    TYPE_CHAM='NOEU_GEOM_R',
+    NOM_CHAM='GEOMETRIE',
+    MAILLAGE=mesh,
+)
+cfd1_f = CREA_CHAMP(
+    OPERATION='AFFE',
+    TYPE_CHAM='NOEU_NEUT_F',
+    MAILLAGE=mesh,
+    AFFE=_F(TOUT='OUI', NOM_CMP='X1', VALE_F=cfd1_formula),
+)
+cfd1_r = CREA_CHAMP(
+    OPERATION='EVAL',
+    TYPE_CHAM='NOEU_NEUT_R',
+    CHAM_F=cfd1_f,
+    CHAM_PARA=(cfd1_geom,),
+)
+cfd1 = CREA_CHAMP(
+    OPERATION='ASSE',
+    TYPE_CHAM='NOEU_TEMP_R',
+    MAILLAGE=mesh,
+    ASSE=_F(TOUT='OUI', CHAM_GD=cfd1_r, NOM_CMP='X1', NOM_CMP_RESU='TEMP'),
+)
+
+material = AFFE_MATERIAU(
+    MAILLAGE=mesh,
+    AFFE = _F(
+        TOUT='OUI',
+        MATER=mat1,
+    ),
+    AFFE_VARC=_F(TOUT='OUI', NOM_VARC='TEMP', CHAM_GD=cfd1, VALE_REF=25.0),
+)
+
+bc_prescribed_displacement1 = AFFE_CHAR_MECA(
+    MODELE=model,
+    DDL_IMPO = _F(
+        GROUP_NO='p1',
+        DX=0.0,
+        DY=0.0,
+        DZ=0.0,
+    )
+)
+
+bc_prescribed_displacement2 = AFFE_CHAR_MECA(
+    MODELE=model,
+    DDL_IMPO = _F(
+        GROUP_NO='p2',
+        DX=None,
+        DY=0.0,
+        DZ=0.0,
+    )
+)
+
+bc_prescribed_displacement3 = AFFE_CHAR_MECA(
+    MODELE=model,
+    DDL_IMPO = _F(
+        GROUP_NO='p3',
+        DX=None,
+        DY=None,
+        DZ=0.0,
+    )
+)
+
+result = MECA_STATIQUE(
+    MODELE=model,
+    CHAM_MATER=material,
+    EXCIT=(
+        _F(CHARGE=bc_prescribed_displacement1),
+        _F(CHARGE=bc_prescribed_displacement2),
+        _F(CHARGE=bc_prescribed_displacement3),
+    )
+)
+
+result = CALC_CHAMP(
+    reuse=result,
+    RESULTAT=result,
+    CONTRAINTE=('SIGM_NOEU',),
+    CRITERES=('SIEQ_NOEU',),
+    FORCE=('FORC_NODA', 'REAC_NODA'),
+)
+
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=result,
+        NOM_CHAM=('DEPL', 'SIGM_NOEU', 'SIEQ_NOEU'),
+        NOM_CHAM_MED=('Displacement', 'Stress', 'Equivalent_Stress'),
+    ),
+)
+
+tbl_support_reaction = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='_support_reactio',
+        RESULTAT=result,
+        NOM_CHAM='REAC_NODA',
+        GROUP_NO='sc_support',
+        RESULTANTE=('DX', 'DY', 'DZ'),
+    ),
+)
+IMPR_TABLE(
+    TABLE=tbl_support_reaction,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    UNITE=81,
+    NOM_PARA=('DX', 'DY', 'DZ'),
+    FORMAT_R='E14.7',
+    TITRE='',
+    COMMENTAIRE='',
+    COMM_PARA='',
+    DEBUT_TABLE='',
+)
+
+def _sc_sum(_t, _c):
+    _v = _t.EXTR_TABLE().values().get(_c) if _t is not None else None
+    return _v[0] if _v else 0.0
+_sc_forc_free = None
+if mesh.hasGroupOfNodes('sc_free'):
+    _sc_forc_free = POST_RELEVE_T(
+        ACTION=_F(
+            OPERATION='EXTRACTION',
+            INTITULE='sc_forc_free',
+            RESULTAT=result,
+            NOM_CHAM='FORC_NODA',
+            GROUP_NO='sc_free',
+            RESULTANTE=('DX', 'DY', 'DZ'),
+        ),
+    )
+_sc_forc_support = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='sc_forc_support',
+        RESULTAT=result,
+        NOM_CHAM='FORC_NODA',
+        GROUP_NO='sc_support',
+        RESULTANTE=('DX', 'DY', 'DZ'),
+    ),
+)
+tbl_applied_total = CREA_TABLE(LISTE=[
+    _F(PARA=_c, LISTE_R=[_sc_sum(_sc_forc_free, _c) + _sc_sum(_sc_forc_support, _c) - _sc_sum(tbl_support_reaction, _c)]) for _c in ('DX', 'DY', 'DZ')
+])
+IMPR_TABLE(
+    TABLE=tbl_applied_total,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    UNITE=82,
+    NOM_PARA=('DX', 'DY', 'DZ'),
+    FORMAT_R='E14.7',
+    TITRE='',
+    COMMENTAIRE='',
+    COMM_PARA='',
+    DEBUT_TABLE='',
+)
+
+tbl_disp_bottom = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='disp_bottom',
+        RESULTAT=result,
+        NOM_CHAM='DEPL',
+        GROUP_NO='t_disp_bottom',
+        NOM_CMP=('DX', 'DY', 'DZ'),
+    ),
+)
+IMPR_TABLE(
+    TABLE=tbl_disp_bottom,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    UNITE=83,
+    NOM_PARA=('NOEUD', 'COOR_X', 'COOR_Y', 'COOR_Z', 'DX', 'DY', 'DZ'),
+    FORMAT_R='E14.7',
+    TITRE='',
+    COMMENTAIRE='',
+    COMM_PARA='',
+    DEBUT_TABLE='',
+)
+
+tbl_disp_hubtop = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='disp_hubtop',
+        RESULTAT=result,
+        NOM_CHAM='DEPL',
+        GROUP_NO='t_disp_hubtop',
+        NOM_CMP=('DX', 'DY', 'DZ'),
+    ),
+)
+IMPR_TABLE(
+    TABLE=tbl_disp_hubtop,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    UNITE=84,
+    NOM_PARA=('NOEUD', 'COOR_X', 'COOR_Y', 'COOR_Z', 'DX', 'DY', 'DZ'),
+    FORMAT_R='E14.7',
+    TITRE='',
+    COMMENTAIRE='',
+    COMM_PARA='',
+    DEBUT_TABLE='',
+)
+
+tbl_disp_tip55 = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='disp_tip55',
+        RESULTAT=result,
+        NOM_CHAM='DEPL',
+        GROUP_NO='t_disp_tip55',
+        NOM_CMP=('DX', 'DY', 'DZ'),
+    ),
+)
+IMPR_TABLE(
+    TABLE=tbl_disp_tip55,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    UNITE=85,
+    NOM_PARA=('NOEUD', 'COOR_X', 'COOR_Y', 'COOR_Z', 'DX', 'DY', 'DZ'),
+    FORMAT_R='E14.7',
+    TITRE='',
+    COMMENTAIRE='',
+    COMM_PARA='',
+    DEBUT_TABLE='',
+)
+
+tbl_disp_tip58 = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='disp_tip58',
+        RESULTAT=result,
+        NOM_CHAM='DEPL',
+        GROUP_NO='t_disp_tip58',
+        NOM_CMP=('DX', 'DY', 'DZ'),
+    ),
+)
+IMPR_TABLE(
+    TABLE=tbl_disp_tip58,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    UNITE=86,
+    NOM_PARA=('NOEUD', 'COOR_X', 'COOR_Y', 'COOR_Z', 'DX', 'DY', 'DZ'),
+    FORMAT_R='E14.7',
+    TITRE='',
+    COMMENTAIRE='',
+    COMM_PARA='',
+    DEBUT_TABLE='',
+)
+
+_stress_bottom_sigm = CREA_TABLE(RESU=_F(
+    RESULTAT=result,
+    NOM_CHAM='SIGM_NOEU',
+    GROUP_NO='t_stress_bottom',
+    TOUT_CMP='OUI',
+))
+_stress_bottom_vmis = CREA_TABLE(RESU=_F(
+    RESULTAT=result,
+    NOM_CHAM='SIEQ_NOEU',
+    GROUP_NO='t_stress_bottom',
+    NOM_CMP=('VMIS',),
+))
+tbl_stress_bottom = CALC_TABLE(TABLE=_stress_bottom_sigm, ACTION=_F(OPERATION='COMB', TABLE=_stress_bottom_vmis, NOM_PARA='NOEUD'))
+IMPR_TABLE(
+    TABLE=tbl_stress_bottom,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    UNITE=87,
+    NOM_PARA=('NOEUD', 'COOR_X', 'COOR_Y', 'COOR_Z', 'SIXX', 'SIYY', 'SIZZ', 'SIXY', 'SIXZ', 'SIYZ', 'VMIS'),
+    FORMAT_R='E14.7',
+    TITRE='',
+    COMMENTAIRE='',
+    COMM_PARA='',
+    DEBUT_TABLE='',
+)
+
+_stress_hubtop_sigm = CREA_TABLE(RESU=_F(
+    RESULTAT=result,
+    NOM_CHAM='SIGM_NOEU',
+    GROUP_NO='t_stress_hubtop',
+    TOUT_CMP='OUI',
+))
+_stress_hubtop_vmis = CREA_TABLE(RESU=_F(
+    RESULTAT=result,
+    NOM_CHAM='SIEQ_NOEU',
+    GROUP_NO='t_stress_hubtop',
+    NOM_CMP=('VMIS',),
+))
+tbl_stress_hubtop = CALC_TABLE(TABLE=_stress_hubtop_sigm, ACTION=_F(OPERATION='COMB', TABLE=_stress_hubtop_vmis, NOM_PARA='NOEUD'))
+IMPR_TABLE(
+    TABLE=tbl_stress_hubtop,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    UNITE=88,
+    NOM_PARA=('NOEUD', 'COOR_X', 'COOR_Y', 'COOR_Z', 'SIXX', 'SIYY', 'SIZZ', 'SIXY', 'SIXZ', 'SIYZ', 'VMIS'),
+    FORMAT_R='E14.7',
+    TITRE='',
+    COMMENTAIRE='',
+    COMM_PARA='',
+    DEBUT_TABLE='',
+)
+
+FIN()

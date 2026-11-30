@@ -1,0 +1,112 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    system;
+    object      fvSolution;
+}
+
+solvers
+{
+    k
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.1;
+        preconditioner DILU;
+    }
+    kFinal
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.0;
+        preconditioner DILU;
+    }
+    omega
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.1;
+        preconditioner DILU;
+    }
+    omegaFinal
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.0;
+        preconditioner DILU;
+    }
+    rho
+    {
+        solver PCG;
+        tolerance 1e-07;
+        relTol 0.1;
+        preconditioner DIC;
+    }
+    rhoFinal
+    {
+        solver PCG;
+        tolerance 1e-07;
+        relTol 0.0;
+        preconditioner DIC;
+    }
+    p_rgh
+    {
+        solver GAMG;
+        tolerance 1e-07;
+        relTol 0.01;
+        smoother GaussSeidel;
+    }
+    p_rghFinal
+    {
+        solver GAMG;
+        tolerance 1e-07;
+        relTol 0.0;
+        smoother GaussSeidel;
+    }
+    U
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.1;
+        preconditioner DILU;
+    }
+    UFinal
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.0;
+        preconditioner DILU;
+    }
+    h
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.1;
+        preconditioner DILU;
+    }
+    hFinal
+    {
+        solver PBiCGStab;
+        tolerance 1e-07;
+        relTol 0.0;
+        preconditioner DILU;
+    }
+}
+PIMPLE
+{
+    frozenFlow true;
+}
+
+relaxationFactors
+{
+    equations
+    {
+        U  1.0;
+        h  1.0;
+    }
+    fields
+    {
+    }
+}

@@ -1,0 +1,124 @@
+\chapter{Hand calculations}
+\label{app:hand}
+
+\section{Generalised Hele-Shaw flow of a Cross fluid}
+\label{app:hele-shaw}
+
+In a thin cavity of gap $h$ the flow is locally a fully developed pressure-driven slit flow~\citep{hieber1980hele}.
+With $y$ measured from the mid-plane, the shear stress varies linearly, $\tau(y) = G y$, where
+$G = -\mathrm{d}p/\mathrm{d}s$ is the pressure gradient along the flow path $s$. The local shear rate follows
+from the flow curve:
+\begin{equation}
+  \tau = \eta(\dot\gamma)\,\dot\gamma = \frac{\eta_0\dot\gamma}{1 + (\eta_0\dot\gamma/\tau^*)^{1-n}},
+\end{equation}
+which is monotone in $\dot\gamma$ and is inverted numerically to give $\dot\gamma(\tau)$. Integrating the
+velocity profile by parts gives the flow rate per unit width:
+\begin{equation}
+  q = \int_{-h/2}^{h/2} u\,\dd y = 2\int_0^{h/2} y\,\dot\gamma(G y)\,\dd y .
+\end{equation}
+For a given $q$ this is solved for $G$ by bracketing. For a Newtonian fluid it reduces to
+$q = G h^3 / (12\eta_0)$.
+
+\paragraph{The impeller.} The flow path is:
+\begin{enumerate}
+  \item the hub annulus, gap \SI{4}{mm}, mean width $2\pi\times\SI{4}{mm}$, effective length \SI{4.25}{mm},
+        in series with
+  \item the back plate and the eight blades.
+\end{enumerate}
+The plate and blades have the same gap $h = \SI{1.5}{mm}$ and fill side by side. They are treated as one slit of
+width $W(r) = 2\pi r + 64$\,mm, carrying $q(r) = Q/W(r)$. The pressure at the front radius $r_f$ is
+\begin{equation}
+  \Delta p(r_f) = \Delta p_\text{hub} + \int_{r_0}^{r_f} G\big(Q/W(r)\big)\,\dd r .
+\end{equation}
+The front radius follows from the filled volume $Qt$, summed over the hub, the plate disc out to $r_f$ and the
+blades in proportion to $r_f$. The script \texttt{scripts/hand\_impeller.py} evaluates this.
+
+\section{Conduction into a cold wall}
+
+The temperature of a semi-infinite solid that starts at $T_m$ and has its surface held at $T_w$ from $t = 0$ is
+\cref{eq:erf}~\citep{carslaw1959conduction}. Its thermal penetration depth is $\delta \approx 2\sqrt{at}$. For
+the melt ($a = \SI{9.5e-8}{m^2/s}$) this is \SI{0.34}{mm} after \SI{0.3}{s}.
+
+\section{Adiabatic viscous heating}
+
+In a steady flow through a pressure drop $\Delta p$, the work done per unit volume is $\Delta p$. If all of it
+is dissipated and kept in the melt, the melt warms by $\Delta T = \Delta p/(\rho c_p)$.
+
+\section{Turbulent pipe flow of the coolant}
+\label{app:coolant}
+
+Each channel is a smooth straight pipe of diameter $D$ and length $L$ carrying water at mean velocity $U$, with
+$\mathrm{Re} = \rho U D/\mu$. The friction factor of a smooth pipe is Blasius' law, and the pressure drop follows
+from Darcy--Weisbach:
+\begin{equation}
+  f = 0.316\,\mathrm{Re}^{-1/4},\qquad \Delta p = f\,\frac{L}{D}\,\frac{\rho U^2}{2}.
+\end{equation}
+The wall heat-transfer coefficient $h = \mathrm{Nu}\,k/D$ follows from the Dittus--Boelter correlation or, more
+accurately in the transitional-turbulent range, from Gnielinski's~\citep{incropera2007fundamentals}:
+\begin{gather}
+  \mathrm{Nu}_\mathrm{DB} = 0.023\,\mathrm{Re}^{0.8}\,\mathrm{Pr}^{0.4},\\
+  \mathrm{Nu}_\mathrm{G} = \frac{(f_P/8)(\mathrm{Re} - 1000)\,\mathrm{Pr}}
+  {1 + 12.7\sqrt{f_P/8}\,(\mathrm{Pr}^{2/3} - 1)},\qquad f_P = (0.790\ln\mathrm{Re} - 1.64)^{-2}.
+\end{gather}
+Both are fully developed values; the entrance region of the short channels raises the mean $h$ slightly.
+
+\section{Cooling of a slab and of the hub ring}
+\label{app:slab}
+
+\paragraph{Slab.} A slab of thickness $s$ that starts at $T_m$ and has both faces held at $T_w$ has the centre
+temperature~\citep{carslaw1959conduction}
+\begin{equation}
+  \frac{T_c - T_w}{T_m - T_w} = \frac{4}{\pi}\sum_{j=0}^{\infty}\frac{(-1)^j}{2j+1}
+  \exp\!\left(-\frac{(2j+1)^2\pi^2 a t}{s^2}\right).
+\end{equation}
+Keeping the first term, which is accurate once the centre has started to cool, and solving for the time at which
+$T_c = T_e$ gives the cooling-time formula used in \cref{ch:cooling}:
+\begin{equation}
+  t_c = \frac{s^2}{\pi^2 a}\ln\!\left(\frac{4}{\pi}\,\frac{T_m - T_w}{T_e - T_w}\right).
+\end{equation}
+
+\paragraph{Hub ring.} The hub is a thick ring between the bore ($r_i = \SI{2}{mm}$) and the blade roots
+($r_o = \SI{6}{mm}$). Treated as a long annulus, its temperature obeys the radial conduction equation
+\begin{equation}
+  \frac{\partial T}{\partial t} = \frac{a}{r}\frac{\partial}{\partial r}\!\left(r\,\frac{\partial T}{\partial r}\right),\qquad
+  T(r_i, t) = T_\mathrm{bore}(t),\quad T(r_o, t) = T_\mathrm{rim}(t),\quad T(r, 0) = T_m .
+\end{equation}
+The two face temperatures are not constant: the steel next to the hub warms first and then cools. They are taken
+from C1, at the core pin and at the steel round the hub rim. The equation is integrated with explicit finite
+differences on 81 points, with a time step of a fifth of the diffusion limit (\texttt{scripts/hand\_cooling.py}). The
+ejection time is when the hottest point of the ring falls below $T_e$.
+
+\section{Mean strain of a free thermo-elastic body}
+\label{app:free-body}
+
+Consider a body with no body force and no surface traction, so $\nabla\cdot\tens\sigma = \vect0$ in $V$ and
+$\tens\sigma\cdot\vect n = \vect 0$ on its surface $S$. For any such field, using
+$\sigma_{ij} = \partial_k(x_i\sigma_{kj}) - x_i\,\partial_k\sigma_{kj}$ and the divergence theorem,
+\begin{equation}
+  \int_V \sigma_{ij}\,\dd V = \oint_S x_i\,\sigma_{kj}n_k\,\dd S - \int_V x_i\,\partial_k\sigma_{kj}\,\dd V = 0 .
+\end{equation}
+The volume average of the stress is therefore zero. With uniform elastic constants, the strain is
+$\tens\varepsilon = \mathbb{C}^{-1}\!:\tens\sigma + \tens\varepsilon^\mathrm{th}$, and averaging over the volume gives
+\begin{equation}
+  \langle\tens\varepsilon\rangle = \mathbb{C}^{-1}\!:\langle\tens\sigma\rangle + \langle\tens\varepsilon^\mathrm{th}\rangle
+  = \alpha\,\langle T - T_\mathrm{ref}\rangle\,\tens I .
+\end{equation}
+In small strain the volume change is the trace of the mean strain, so
+$\Delta V/V = 3\alpha\,\langle T - T_\mathrm{ref}\rangle$ for any temperature distribution and any shape. The
+supports of W1 add no load (their reactions are below \SI{1e-10}{N}), so W1 is such a free body.
+
+\paragraph{Thin free disk.} For a thin disk of radius $b$ in plane stress with a radial temperature change
+$\Delta T(r)$, the radial displacement is~\citep{timoshenko1970theory}
+\begin{equation}
+  u(r) = \frac{(1+\nu)\alpha}{r}\int_0^r \Delta T\,r'\,\dd r' + C r ,
+\end{equation}
+with $C = (1-\nu)\,\alpha\,b^{-2}\int_0^b \Delta T\,r\,\dd r$ from a free rim, $\sigma_r(b) = 0$. At the rim the two
+terms add to
+\begin{equation}
+  u(b) = \frac{2\alpha}{b}\int_0^b \Delta T\,r\,\dd r = \alpha\,b\,\langle\Delta T\rangle_\mathrm{area},
+\end{equation}
+which is independent of $\nu$ and of how $\Delta T$ is distributed over the radius.
+
+\paragraph{Mismatch stress.} A thin layer whose temperature change differs by $\Delta T$ from that of the material
+around it, and which is held to the same in-plane strain, carries the biaxial stress
+$\sigma = E\alpha\,\Delta T/(1-\nu)$. This is the nominal residual stress used in \cref{tab:w1-checks}.

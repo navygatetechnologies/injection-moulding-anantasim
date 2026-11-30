@@ -1,0 +1,46 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    constant;
+    object      thermophysicalProperties;
+}
+
+thermoType
+{
+    type heRhoThermo;
+    mixture pureMixture;
+    thermo hConst;
+    transport const;
+    specie specie;
+    energy sensibleEnthalpy;
+    equationOfState rhoConst;
+}
+
+mixture
+{
+
+    thermodynamics
+    {
+        Cp 1007.0;
+        Hf 0.0;
+    }
+    transport
+    {
+        mu              1.84e-05;
+        Pr              0.7;
+    }
+    specie
+    {
+        molWeight 28.9;
+    }
+    energy
+    {
+
+    }
+    equationOfState
+    {
+        rho 1.16;
+    }
+}

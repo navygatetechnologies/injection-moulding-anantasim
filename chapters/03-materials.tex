@@ -1,0 +1,84 @@
+\chapter{Material models}
+\label{ch:materials}
+
+The melt is a representative polypropylene-like resin, not a specific commercial grade. Its constants were
+chosen to give typical PP behaviour at typical processing temperatures:
+\begin{itemize}
+  \item a melt temperature of \SI{503}{K} (\SI{230}{\celsius});
+  \item a zero-shear viscosity of \SI{1000}{Pa.s} at that temperature;
+  \item a glass-transition-like reference of \SI{263}{K};
+  \item the universal WLF constant $A_2 = \SI{51.6}{K}$.
+\end{itemize}
+
+\section{Shear-thinning, temperature-dependent viscosity (Cross-WLF)}
+
+The melt viscosity follows the Cross-WLF model~\citep{cross1965rheology,williams1955wlf}:
+\begin{align}
+  \eta(\dot\gamma, T) &= \frac{\eta_0(T)}{1 + \left(\eta_0(T)\,\dot\gamma/\tau^*\right)^{1-n}},
+  \label{eq:cross}\\
+  \eta_0(T) &= \min\left\{D_1 \exp\left[-\frac{A_1 (T - D_2)}{A_2 + T - D_2}\right],\ \eta_\text{cap}\right\},
+  \label{eq:wlf}
+\end{align}
+where $\dot\gamma = \sqrt{2\,\tens{D}:\tens{D}}$ is the shear rate, $\tens{D}$ the strain-rate tensor, $n$ the
+power-law index at high shear and $\tau^*$ the stress at the transition to shear thinning. The pressure term of
+the full model ($D_2 + D_3 p$) is left out. The cap $\eta_\text{cap} = \SI{1e5}{Pa.s}$ stands for the no-flow
+state: below about \SI{354}{K}, where $\eta_0$ reaches the cap, the melt is effectively solid on the time scale of filling.
+\Cref{tab:cross-wlf} gives the constants and \cref{fig:cross-wlf} the curves.
+
+\begin{table}[H]
+\centering
+\caption{Cross-WLF constants of the melt.}
+\label{tab:cross-wlf}
+\begin{tabular}{@{}llr@{}}
+\toprule
+$n$ & power-law index & 0.3 \\
+$\tau^*$ & transition stress & \SI{25}{kPa} \\
+$D_1$ & & \SI{8.612e11}{Pa.s} \\
+$D_2$ & reference temperature & \SI{263.15}{K} \\
+$A_1$ & & 25 \\
+$A_2$ & & \SI{51.6}{K} \\
+$\eta_\text{cap}$ & no-flow cap & \SI{1e5}{Pa.s} \\
+\midrule
+$\eta_0(\SI{503}{K})$ & & \SI{1000}{Pa.s} \\
+$\eta_0(\SI{323}{K})$ & uncapped & \SI{1.27e6}{Pa.s} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{material-cross-wlf.png}
+  \caption{Left: zero-shear viscosity against temperature with the no-flow cap. Right: flow curves at three
+  temperatures. At \SI{503}{K} the melt thins above about \SI{25}{s^{-1}}.}
+  \label{fig:cross-wlf}
+\end{figure}
+
+\subsection{How the model enters OpenFOAM}
+
+OpenFOAM has no single Cross-WLF model. The same law is built from two pieces:
+\begin{enumerate}
+  \item The zero-shear viscosity $\eta_0(T)$ is the melt phase's own temperature-dependent viscosity: a table
+        $(T, \eta_0)$ from \SI{300}{K} to \SI{550}{K} in \SI{10}{K} steps, evaluated from \cref{eq:wlf}, with
+        linear interpolation.
+  \item The shear thinning is the \emph{generalized Newtonian} laminar stress model with the Cross power law
+        in its $\tau^*$ form:
+        \begin{equation}
+          \nu = \nu_\infty + \frac{\nu_0 - \nu_\infty}{1 + \left(\nu_0\dot\gamma/\tau^*_\nu\right)^{n_\text{OF}}},
+        \end{equation}
+        with $\nu_\infty = 0$, $n_\text{OF} = 1 - n = 0.7$ and the kinematic transition stress
+        $\tau^*_\nu = \tau^*/\rho = \SI{27.78}{m^2/s^2}$.
+\end{enumerate}
+In a two-phase (melt and air) case the model acts on the mixture:
+$\nu_0 = (\alpha\mu_\text{melt}(T) + (1-\alpha)\mu_\text{air})/\rho$, with $\alpha$ the melt volume fraction.
+Air ($\nu_0\dot\gamma \ll \tau^*_\nu$) therefore stays Newtonian.
+
+\section{Thermal properties}
+
+In S1 and S2 the melt has a constant density $\rho = \SI{900}{kg/m^3}$, specific heat
+$c_p = \SI{2100}{J/(kg.K)}$ and conductivity $\kappa = \SI{0.18}{W/(m.K)}$. Its thermal diffusivity is
+$a = \kappa/(\rho c_p) = \SI{9.5e-8}{m^2/s}$, so heat diffuses \SI{0.3}{mm}, one wall cell, in
+$\delta^2/a \approx \SI{1}{s}$. The constant density equals the solid density; the real melt is about
+\SI{17}{\percent} lighter, and S3 adds that temperature dependence (\cref{sec:s3}).
+
+Air is an ideal gas with molar mass \SI{28.9}{g/mol}, $c_p = \SI{1007}{J/(kg.K)}$,
+$\mu = \SI{1.84e-5}{Pa.s}$ and Prandtl number 0.7.

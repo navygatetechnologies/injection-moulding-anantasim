@@ -1,0 +1,27 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+
+actions
+(
+    {
+        name    part_to_mould;
+        type    faceSet;
+        action  new;
+        source  patchToFace;
+        patch   part_to_mould;
+    }
+
+    {
+        name    part_to_mould;
+        type    faceZoneSet;
+        action  new;
+        source  setToFaceZone;
+        faceSet part_to_mould;
+    }
+
+);

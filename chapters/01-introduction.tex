@@ -1,0 +1,71 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Purpose}
+
+This report documents the physics of a complete injection-moulding analysis chain for one real part, a radial
+fan impeller, using only the open-source solvers available to the platform: ESI OpenFOAM v2412 for the melt,
+the mould and the coolant, and Code\_Aster for the solid part after ejection. Each process stage is modelled
+with the most complete physics those solvers allow. Every result is checked against an independent hand
+calculation. Where the solvers cannot represent a physical effect, the report says so, gives the
+consequence and names the closest available substitute (\cref{ch:gaps}).
+
+The report describes physics: governing equations, constitutive models, boundary and initial conditions,
+numerical choices that change the answer, results and their verification. It does not describe how the cases
+were set up in any user interface.
+
+\section{The moulding process}
+
+A thermoplastic part is made in four stages~\citep{osswald2008injection}:
+\begin{enumerate}
+  \item \textbf{Filling.} Molten polymer is pushed through the gate into the closed, cooler mould until the
+        cavity is volumetrically full. The melt is shear-thinning and its viscosity rises steeply as it cools,
+        so a solidified skin grows on the cavity walls while the core still flows.
+  \item \textbf{Packing (holding).} Pressure is held at the gate. The melt is slightly compressible, and it
+        shrinks as it cools, so extra material is pushed in until the gate freezes.
+  \item \textbf{Cooling.} Heat flows through the part into the steel mould and on into the coolant in
+        drilled channels, until the part is stiff enough to eject.
+  \item \textbf{Ejection and warpage.} Out of the mould the part cools to room temperature. Non-uniform
+        temperature, and therefore non-uniform shrinkage, at ejection bends the part out of its moulded shape.
+\end{enumerate}
+
+\section{The part}
+
+The impeller (\cref{fig:geom-overview}) was generated as a parametric solid. Its dimensions are:
+\begin{itemize}
+  \item back plate: diameter \SI{50}{mm}, thickness \SI{1.5}{mm};
+  \item hub: diameter \SI{12}{mm}, height \SI{10}{mm}, with a \SI{4}{mm} bore;
+  \item eight backward-curved blades, each a circular-arc band \SI{1.5}{mm} thick and \SI{8}{mm} tall, running
+        from the hub (radius \SI{6}{mm}) to a tip radius of \SI{24}{mm}.
+\end{itemize}
+The cavity volume is \SI{5821}{mm^3}. The wall thickness is \SI{1.5}{mm} almost everywhere, so the part is a
+thin-walled moulding: flow is lubrication-dominated and the through-thickness conduction time is short.
+
+The gate is a ring on the top face of the hub, between the bore and the hub rim (area \SI{100.4}{mm^2}). Air
+leaves through vents on the back-plate rim and on the blade-tip faces, which are the last places to fill.
+
+\section{Stages and runs}
+
+\Cref{tab:runs} lists the runs. All share the same part, gate and material family. Runs S1--S5 and F1 use
+the same cavity mesh; C1 uses a three-region mesh of part, mould and coolant; W1 uses a finite-element mesh
+of the part.
+
+\begin{table}[H]
+\centering
+\caption{The analyses in this report.}
+\label{tab:runs}
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+Run & Solver & Physics \\
+\midrule
+S1 & compressibleInterFoam & Fill, isothermal mould at \SI{503}{K}: shear-thinning flow only \\
+S2 & compressibleInterFoam & Fill, cold mould at \SI{323}{K}: frozen skin, temperature-dependent viscosity \\
+S3 & compressibleInterFoam & Fill with a temperature-dependent melt density \\
+S4 & compressibleInterFoam & Packing: compressible melt held at constant gate pressure \\
+S5 & compressibleInterFoam & Fill with a viscoelastic (Maxwell) melt \\
+C1 & chtMultiRegionFoam & Cooling: part, steel mould and turbulent water in the channels \\
+W1 & Code\_Aster & Warpage from the temperature field at ejection \\
+F1 & icoReactingMultiphaseInterFoam & Fill with freezing as a phase change (melt, air, solid) \\
+\bottomrule
+\end{tabularx}
+\end{table}

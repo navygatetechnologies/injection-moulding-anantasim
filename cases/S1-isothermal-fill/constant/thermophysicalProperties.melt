@@ -1,0 +1,80 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    constant;
+    object      thermophysicalProperties;
+}
+
+thermoType
+{
+    type heRhoThermo;
+    mixture pureMixture;
+    thermo hPolynomial;
+    transport tabulated;
+    specie specie;
+    energy sensibleInternalEnergy;
+    equationOfState icoPolynomial;
+}
+
+mixture
+{
+
+    thermodynamics
+    {
+        Hf              0.0;
+        Sf              0.0;
+        CpCoeffs<8>     (2100 0 0 0 0 0 0 0);
+    }
+    transport
+    {
+        mu
+        (
+            (300 100000)
+            (310 100000)
+            (320 100000)
+            (330 100000)
+            (340 100000)
+            (350 100000)
+            (360 71067.6)
+            (370 41067.1)
+            (380 25327.6)
+            (390 16490)
+            (400 11236.4)
+            (410 7958.3)
+            (420 5826.24)
+            (430 4388.9)
+            (440 3389.18)
+            (450 2674.54)
+            (460 2151.21)
+            (470 1759.68)
+            (480 1461.12)
+            (490 1229.52)
+            (500 1047.09)
+            (510 901.378)
+            (520 783.518)
+            (530 687.089)
+            (540 607.366)
+            (550 540.82)
+            (1050 540.82)
+        );
+        kappa
+        (
+            (300 0.18)
+            (550 0.18)
+        );
+    }
+    specie
+    {
+        molWeight 42.08;
+    }
+    energy
+    {
+
+    }
+    equationOfState
+    {
+        rhoCoeffs<8>    (900 0 0 0 0 0 0 0);
+    }
+}

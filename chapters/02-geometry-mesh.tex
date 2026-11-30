@@ -1,0 +1,153 @@
+\chapter{Geometry and meshes}
+\label{ch:mesh}
+
+\section{Cavity surface}
+
+The solid model was triangulated and then refined into a cleaner surface of \num{131226} triangles that keeps
+every CAD face as its own region. The faces were then grouped by role (\cref{fig:geom-overview,fig:geom-close}):
+\begin{itemize}
+  \item the gate ring on the hub top;
+  \item the vents: the back-plate rim plus the sixteen blade-tip faces;
+  \item the walls: every other face.
+\end{itemize}
+The cavity is the inside of this surface: the melt occupies the volume of the part itself.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{geometry-overview.png}
+  \caption{Refined impeller surface. Red: gate ring on the hub top. Blue: vents (back-plate rim and blade
+  tips). Grey: mould walls.}
+  \label{fig:geom-overview}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\linewidth}
+    \includegraphics[width=\linewidth]{geometry-hub.png}
+    \caption{Hub, bore and blade roots.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\linewidth}
+    \includegraphics[width=\linewidth]{geometry-tip.png}
+    \caption{One blade tip at the plate rim.}
+  \end{subfigure}
+  \caption{Close-ups of the refined surface with the triangle edges.}
+  \label{fig:geom-close}
+\end{figure}
+
+\section{Cavity mesh}
+\label{sec:cavity-mesh}
+
+The cavity was meshed with snappyHexMesh from a background block of \SI{2.4}{mm} cubes, refined three levels
+at the surface to \SI{0.3}{mm}. A \SI{1.5}{mm} wall is therefore five cells thick. \Cref{tab:cavity-mesh}
+gives the quality.
+
+\begin{table}[H]
+\centering
+\caption{Cavity mesh used by S1--S5 and F1.}
+\label{tab:cavity-mesh}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Cells & \num{215568} (\num{201192} hexahedra, \num{13834} prisms, 538 polyhedra) \\
+Volume & \SI{5.82087e-6}{m^3} \\
+Cell size at the walls & \SI{0.3}{mm} \\
+Non-orthogonality, max / mean & \ang{51.0} / \ang{4.2} \\
+Skewness, max & 2.05 \\
+Aspect ratio, max & 6.2 \\
+Concave cells & 87 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Non-orthogonality and the viscous term}
+\label{sec:nonorth}
+
+The snapped cells at the curved bore, hub and blade surfaces are up to \ang{51} non-orthogonal. With the
+standard fully corrected Laplacian, these cells stalled the fill: the time step collapsed to about
+\SI{1e-6}{s}.
+
+The cause is the explicit part of the non-orthogonal correction of the viscous term
+$\nabla\cdot(\mu\nabla\vect{U})$. Across the melt front the mixture viscosity jumps by about eight orders of
+magnitude, from about \SI{1e3}{Pa.s} in the melt to \SI{1.8e-5}{Pa.s} in the air. In an air cell next to the
+melt on a non-orthogonal face, the explicit correction is weighted by the melt-side face viscosity. Its
+implicit counterpart is weighted by the cell's own diagonal, which is small, so the correction is no longer
+bounded by it. The velocity in those air cells grew by about a factor of two per time step, and the Courant
+limit then shrank the step.
+
+Changing the start step, removing surface tension, making air incompressible or raising the air viscosity a
+hundred-fold did not help. Limiting the explicit correction to one third of the orthogonal part removed the
+growth: \texttt{Gauss linear limited 0.333} for the Laplacian and \texttt{limited 0.333} for surface-normal
+gradients. Dropping the correction entirely also works. With the limiter, the time step returned to about
+\SI{1e-4}{s} (Courant number 0.2) and the filled volume stayed within \SI{0.1}{\percent} of the injected
+volume (\cref{sec:fill-results}). The limited correction is used for every cavity run.
+
+\section{Cooling mesh}
+\label{sec:cooling-mesh}
+
+The cooling runs (C0, C1) need the part, the steel mould around it and the water in the cooling channels as
+three regions of one conformal mesh. Their layout is shown in \cref{fig:cooling-layout}.
+\begin{itemize}
+  \item \textbf{Mould block.} $\SI{70}{mm} \times \SI{70}{mm} \times \SI{40}{mm}$, spanning $x, y = \pm\SI{35}{mm}$ and
+        $z = -15$ to \SI{25}{mm}.
+  \item \textbf{Cooling channels.} Four straight channels of \SI{8}{mm} diameter run along $x$ through the whole
+        block, at $(y, z) = (\pm 15, -8)$ and $(\pm 15, 17)$\,\si{mm}: two below the back plate and two above the
+        blade tops. The steel between a lower channel and the back plate is \SI{4}{mm} thick.
+  \item \textbf{Mould surfaces.} The hub bore is filled with mould steel, as a core pin would be.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{cooling-layout.png}
+  \caption{Cooling layout. Left: the steel block (outline), the part (orange) and the four water channels
+  (blue). Right: the section $x = 0$.}
+  \label{fig:cooling-layout}
+\end{figure}
+
+The mesh was built with snappyHexMesh from a background block of \SI{2}{mm} cubes.
+\begin{itemize}
+  \item \textbf{Part.} The part surface and the part's interior are refined three levels, to \SI{0.25}{mm}, so a
+        \SI{1.5}{mm} wall is six cells thick.
+  \item \textbf{Channels.} The channel walls and the water are refined two levels, to \SI{0.5}{mm}.
+  \item \textbf{Regions.} Each region is marked by a seed point. The four channels share one name, so they form
+        one zone. The mesh was then split along the zone boundaries into three regions; the disconnected channels
+        are kept as one region.
+\end{itemize}
+The split faces become paired interface patches that couple temperature and heat flux between regions.
+\Cref{tab:cooling-mesh} gives the regions and the quality.
+
+\begin{table}[H]
+\centering
+\caption{Three-region cooling mesh used by C0 and C1.}
+\label{tab:cooling-mesh}
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Region & Cells & Volume [\si{mm^3}] & Exterior patches \\
+\midrule
+part    & \num{372315} & \num{5821.2}  & \texttt{walls} (\SI{172}{mm^2}) \\
+mould   & \num{680105} & \num{176130}  & \texttt{mouldOuter} \\
+coolant & \num{116480} & \num{14050}   & \texttt{coolantInlet}, \texttt{coolantOutlet} \\
+\midrule
+Total   & \num{1168900} & \num{196000} & \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.6em}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Interface faces part--mould / mould--coolant & \num{131662} / \num{35840} \\
+Non-orthogonality, max / mean & \ang{65.4} / \ang{9.5} \\
+Skewness, max & 5.41 \\
+Faces with skewness above 4 & 6 (4 at the hub, part; 2 at blade tips, mould) \\
+Concave cells & \num{50381} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Volumes.} The part region matches the cavity mesh volume within \SI{0.01}{\percent}. The coolant
+        is \SI{0.2}{\percent} below the nominal channel volume $4\pi r^2 L = \SI{14074}{mm^3}$.
+  \item \textbf{Part \texttt{walls} patch.} At the blade roots ($r \approx \SI{6}{mm}$, eight small clusters,
+        \SI{2.3}{\percent} of the part surface), snapping left \num{2857} part faces that are not paired with
+        mould faces. They are treated as adiabatic. That slightly slows the cooling of the hub--blade junction,
+        which is the last part of the part to cool (\cref{ch:cooling}).
+  \item \textbf{Mould \texttt{walls} patch.} The mould has 8 such faces, also adiabatic.
+\end{itemize}
