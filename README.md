@@ -5,7 +5,7 @@ from melt filling to warpage with open-source solvers (ESI OpenFOAM v2412 and Co
 The report covers the physics only: governing equations, material models, boundary conditions, results, an
 independent hand check of every run, and the gaps the solvers leave.
 
-**Public project on ANANTASIM:** *link to be added.*
+**Public project on ANANTASIM:** https://app.anantasim.com/shop/injection-moulding-impeller-3d-cross-wlf-a325
 
 ## About ANANTASIM
 
